@@ -51,6 +51,11 @@ jobs:
             exit 1
           fi
           echo "Found app at: $APP_PATH"
+          if [ ! -f "$APP_PATH/Web/index.html" ]; then
+            echo "ERROR: Web/index.html missing inside app bundle!"
+            ls -la "$APP_PATH"
+            exit 1
+          fi
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
           # Remove any stale signature metadata so LiveContainer can sign/run cleanly

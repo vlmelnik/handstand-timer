@@ -25,10 +25,9 @@ targets:
           - "Web/**"
           - "Web"
           - "Info.plist"
-    resources:
       - path: HandstandTimer/Web
-        buildPhase: resources
         type: folder
+        buildPhase: resources
     info:
       path: HandstandTimer/Info.plist
     settings:
