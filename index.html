@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Handstand">
+    <meta name="theme-color" content="#09090b">
+    <title>Handstand Timer</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <style>
+        :root {
+            --bg-base: #09090b;
+            --surface: #131317;
+            --surface-2: #1c1c22;
+            --surface-3: #272730;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.15);
+            --text: #fafafa;
+            --text-muted: #a1a1aa;
+            --text-dim: #71717a;
+
+            --emerald: #34d399;
+            --emerald-bright: #6ee7b7;
+            --emerald-glow: rgba(16, 185, 129, 0.28);
+            --sky: #38bdf8;
+            --sky-bright: #7dd3fc;
+            --sky-glow: rgba(56, 189, 248, 0.28);
+            --purple: #c084fc;
+            --purple-bright: #d8b4fe;
+            --purple-glow: rgba(168, 85, 247, 0.28);
+            --amber: #fbbf24;
+            --rose: #fb7185;
+
+            --phase-color: var(--emerald);
+            --phase-glow: var(--emerald-glow);
+            --radius-md: 14px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        html {
+            margin: 0; padding: 0;
+            background-color: var(--bg-base);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            min-height: 100%;
+            overscroll-behavior-y: none;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: transparent;
+            color: var(--text);
+            min-height: 100%;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body.modal-open { overflow: hidden; }
+        button { font-family: inherit; color: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .hidden { display: none !important; }
+
+        #ambient-bg {
+            position: fixed; inset: 0; pointer-events: none; z-index: -1;
+            background:
+                radial-gradient(circle at 50% 32%, var(--phase-glow) 0%, transparent 64%),
+                radial-gradient(circle at 50% 96%, rgba(255, 255, 255, 0.03) 0%, transparent 55%),
+                var(--bg-base);
+            transition: background 0.45s ease, opacity 0.35s ease;
+        }
+
+        body.is-paused #ambient-bg { opacity: 0.55; }
+        body[data-phase="WORK"] { --phase-color: var(--emerald); --phase-glow: var(--emerald-glow); }
+        body[data-phase="REST"] { --phase-color: var(--sky); --phase-glow: var(--sky-glow); }
+        body[data-phase="WARMUP"] { --phase-color: var(--purple); --phase-glow: var(--purple-glow); }
+        body[data-phase="COMPLETE"] { --phase-color: var(--amber); --phase-glow: rgba(251, 191, 36, 0.24); }
+
+        .app-shell { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; }
+
+        .hero-screen {
+            min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between;
+            padding: max(12px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+        }
+
+        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 10; }
+        .top-bar-left, .top-bar-right { display: flex; align-items: center; gap: 8px; }
+
+        .pill-btn {
+            display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+            border-radius: 999px; background: rgba(24, 24, 29, 0.82); border: 1px solid var(--border-strong);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            font-size: 13px; font-weight: 600; color: var(--text);
+            transition: transform 0.12s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+        .pill-btn:active { transform: scale(0.95); }
+        .pill-btn.active { border-color: var(--phase-color); color: var(--phase-color); }
+
+        .avatar-btn {
+            display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 4px;
+            border-radius: 999px; background: rgba(24, 24, 29, 0.82); border: 1px solid var(--border-strong);
+            font-size: 12px; font-weight: 700; color: var(--text);
+        }
+        .avatar-btn img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+        .avatar-fallback {
+            width: 26px; height: 26px; border-radius: 50%; background: rgba(52, 211, 153, 0.22);
+            color: var(--emerald-bright); display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 800;
+        }
+
+        .status-chip {
+            display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px;
+            border-radius: 999px; background: rgba(24, 24, 29, 0.72); border: 1px solid var(--border);
+            font-size: 11px; font-weight: 700; letter-spacing: 0.03em; color: var(--text-muted);
+        }
+        .status-chip.muted { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); }
+        .status-chip.syncing { color: var(--sky-bright); border-color: rgba(56, 189, 248, 0.35); }
+
+        .timer-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 8px 0; }
+        .phase-meta { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; max-width: 100%; }
+        .phase-badges { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+
+        .phase-badge {
+            display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.06); border: 1px solid var(--phase-color); color: var(--phase-color);
+        }
+        .paused-badge {
+            display: none; padding: 4px 10px; border-radius: 999px;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+            background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.45); color: var(--amber);
+        }
+        body.is-paused .paused-badge { display: inline-flex; }
+
+        .exercise-title { margin: 0; font-size: clamp(1.25rem, 4.8vw, 1.85rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+        .exercise-sub { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+        .lvl-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: var(--text); }
+
+        .guide-card {
+            width: 100%; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+            border-radius: var(--radius-md); background: rgba(24, 24, 29, 0.86); border: 1px solid var(--border-strong);
+        }
+        .guide-svg-wrap {
+            width: 68px; height: 52px; flex-shrink: 0; border-radius: 10px; background: rgba(9, 9, 11, 0.75);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 4px;
+        }
+        .guide-text { flex: 1; min-width: 0; }
+        .guide-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-color); margin-bottom: 2px; }
+        .guide-cue { font-size: 13px; line-height: 1.35; color: var(--text); margin: 0; }
+
+        .ring-container {
+            position: relative; width: min(82vw, 370px); height: min(82vw, 370px);
+            display: flex; align-items: center; justify-content: center; transition: width 0.25s ease, height 0.25s ease;
+        }
+        body.guide-open .ring-container { width: min(70vw, 300px); height: min(70vw, 300px); }
+        .timer-svg { width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 0 24px var(--phase-glow)); pointer-events: none; }
+        .ring-track { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 10; }
+        .ring-progress { fill: none; stroke: var(--phase-color); stroke-width: 10; stroke-linecap: round; transition: stroke 0.3s ease; }
+        .timer-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+        .time-digits {
+            font-size: clamp(5.5rem, 22vw, 10rem); font-weight: 900; line-height: 0.95; letter-spacing: -0.04em;
+            font-variant-numeric: tabular-nums; color: var(--text); text-shadow: 0 4px 30px rgba(0, 0, 0, 0.45);
+        }
+        body.guide-open .time-digits { font-size: clamp(4.5rem, 18vw, 7.5rem); }
+        .time-unit { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+
+        .adjust-row { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; }
+        .adj-btn {
+            height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(24, 24, 29, 0.85);
+            border: 1px solid var(--border-strong); font-size: 13px; font-weight: 700; color: var(--text);
+        }
+        .adj-btn:active { transform: scale(0.94); }
+        .adj-btn.rest-plus { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: var(--sky-bright); }
+
+        .transport-bar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 24px; padding-top: 4px; }
+        .transport-side {
+            width: 58px; height: 58px; border-radius: 50%; background: rgba(24, 24, 29, 0.88);
+            border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; color: var(--text);
+        }
+        .transport-side:active { transform: scale(0.92); }
+        .transport-play {
+            width: 84px; height: 84px; border-radius: 50%; background: var(--phase-color); color: #09090b;
+            display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 34px var(--phase-glow);
+            transition: transform 0.12s ease, background 0.3s ease;
+        }
+        .transport-play:active { transform: scale(0.93); }
+        .scroll-hint { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); padding-top: 6px; }
+
+        .queue-section { padding: 12px 16px max(40px, env(safe-area-inset-bottom)); }
+        .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .section-title { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+        .section-progress { font-size: 12px; font-weight: 700; color: var(--emerald); font-variant-numeric: tabular-nums; }
+        .routine-list { display: flex; flex-direction: column; gap: 10px; position: relative; }
+
+        .routine-card {
+            display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px;
+            border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border);
+            transition: border-color 0.2s ease, opacity 0.2s ease;
+        }
+        .routine-card.is-current { border-color: var(--phase-color); background: rgba(24, 24, 30, 0.95); }
+        .routine-card.is-done { opacity: 0.65; }
+        .routine-card.dragging {
+            opacity: 0.96; transform: scale(1.02); border-color: var(--emerald);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55); z-index: 20; position: relative;
+        }
+
+        .card-thumb {
+            width: 58px; height: 46px; flex-shrink: 0; border-radius: 10px; background: var(--bg-base);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 4px;
+        }
+        .card-body { flex: 1; min-width: 0; }
+        .card-name { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+        .card-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+        .card-lvl { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--text); }
+
+        .dot-handle {
+            width: 44px; height: 52px; flex-shrink: 0; border-radius: 12px; background: var(--surface-2);
+            border: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+            touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+        }
+        .dot-handle:active { cursor: grabbing; border-color: var(--border-strong); }
+        .set-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); }
+        .set-dot.done { background: var(--emerald); box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+
+        .add-ex-btn {
+            width: 100%; margin-top: 14px; height: 48px; border-radius: var(--radius-md); background: var(--surface);
+            border: 1px dashed var(--border-strong); color: var(--text); font-size: 14px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+
+        .drawer-overlay, .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 50;
+            display: flex; justify-content: center;
+        }
+        .drawer-overlay { align-items: flex-start; }
+        .modal-overlay { align-items: center; padding: 16px; }
+
+        .settings-drawer {
+            width: 100%; max-width: 680px; max-height: 90dvh; overflow-y: auto; background: #121216;
+            border-bottom: 1px solid var(--border-strong); border-bottom-left-radius: 24px; border-bottom-right-radius: 24px;
+            padding: max(16px, env(safe-area-inset-top)) 18px 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        }
+        .modal-card {
+            width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; background: #121216;
+            border: 1px solid var(--border-strong); border-radius: 20px; padding: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+        }
+        .drawer-head, .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+        .drawer-title, .modal-title { margin: 0; font-size: 16px; font-weight: 800; }
+        .icon-close {
+            width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 16px;
+        }
+
+        .settings-grid { display: flex; flex-direction: column; gap: 12px; }
+        .setting-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; }
+        .setting-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+        .rest-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .rest-pill { height: 38px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; font-weight: 700; color: var(--text-muted); }
+        .rest-pill.active { background: rgba(56, 189, 248, 0.18); border-color: var(--sky); color: var(--sky-bright); }
+        .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+
+        .btn-sm, .opt-btn {
+            height: 38px; padding: 0 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border-strong);
+            font-size: 13px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .opt-btn { width: 100%; height: 42px; }
+        .btn-sm.emerald, .opt-btn.primary { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: var(--emerald-bright); }
+        .btn-sm.purple { background: rgba(192, 132, 252, 0.16); border-color: rgba(192, 132, 252, 0.45); color: var(--purple-bright); }
+        .btn-sm.sky { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: var(--sky-bright); }
+        .btn-sm.danger, .opt-btn.danger { background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.4); color: var(--rose); }
+        .btn-google {
+            width: 100%; height: 42px; border-radius: 10px; background: #fafafa; color: #111114;
+            font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-google:active { transform: scale(0.98); }
+
+        .account-card {
+            display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px;
+            background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 10px;
+        }
+        .account-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .account-avatar-placeholder {
+            width: 38px; height: 38px; border-radius: 50%; background: rgba(52, 211, 153, 0.2);
+            color: var(--emerald-bright); display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 15px; flex-shrink: 0;
+        }
+        .account-info { flex: 1; min-width: 0; }
+        .account-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .account-email { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sync-meta { font-size: 11px; color: var(--emerald); margin-top: 2px; font-weight: 600; }
+
+        .volume-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+        input[type="range"] { flex: 1; accent-color: var(--emerald); height: 6px; }
+
+        .opt-preview { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 12px; }
+        .opt-actions { display: flex; flex-direction: column; gap: 8px; }
+        .opt-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+        .cat-tabs, .stats-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+        .cat-tab, .stats-tab {
+            padding: 6px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+            font-size: 12px; font-weight: 700; color: var(--text-muted); white-space: nowrap;
+        }
+        .cat-tab.active, .stats-tab.active { background: rgba(52, 211, 153, 0.18); border-color: var(--emerald); color: var(--emerald-bright); }
+        .lib-list { display: flex; flex-direction: column; gap: 8px; }
+        .lib-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+        .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; }
+        .kpi-val { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+        .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-top: 2px; }
+
+        .heatmap-wrap, .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; margin-bottom: 14px; overflow-x: auto; }
+        .heatmap-grid { display: grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; grid-auto-columns: 11px; gap: 3px; width: max-content; }
+        .hm-cell { width: 11px; height: 11px; border-radius: 2.5px; background: #202027; }
+        .hm-l1 { background: #064e3b; } .hm-l2 { background: #047857; } .hm-l3 { background: #10b981; } .hm-l4 { background: #34d399; }
+
+        .history-list, .ex-stats-list { display: flex; flex-direction: column; gap: 8px; }
+        .history-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; }
+        .ex-stat-card {
+            display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+            border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+        }
+        .ex-stat-top { display: flex; align-items: center; gap: 10px; }
+        .ex-stat-bar-bg { width: 100%; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+        .ex-stat-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10b981, #34d399); }
+
+        .toast {
+            position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+            background: #1c1c22; border: 1px solid var(--border-strong); color: var(--text);
+            padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 90;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); white-space: nowrap; pointer-events: none;
+        }
+    </style>
+</head>
+<body data-phase="WORK" class="is-paused">
+    <div id="ambient-bg" aria-hidden="true"></div>
+
+    <!-- Settings Drawer -->
+    <div id="drawer-overlay" class="drawer-overlay hidden" role="dialog" aria-modal="true">
+        <aside class="settings-drawer">
+            <div class="drawer-head">
+                <h2 class="drawer-title">Settings &amp; Stats</h2>
+                <button id="btn-close-drawer" class="icon-close" type="button" aria-label="Close">✕</button>
+            </div>
+            <div class="settings-grid">
+                <!-- Google Account Cloud Sync -->
+                <div class="setting-block">
+                    <div class="setting-label">
+                        <span>Google Account Sync</span>
+                        <span id="lbl-sync-status">Local only</span>
+                    </div>
+                    <div id="google-signed-out-box">
+                        <button id="btn-google-signin" type="button" class="btn-google">
+                            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                                <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                                <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+                                <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                            </svg>
+                            <span>Sign in with Google</span>
+                        </button>
+                    </div>
+                    <div id="google-signed-in-box" class="hidden">
+                        <div class="account-card">
+                            <img id="acct-avatar" class="account-avatar hidden" alt="Profile" referrerpolicy="no-referrer">
+                            <div id="acct-avatar-fallback" class="account-avatar-placeholder">G</div>
+                            <div class="account-info">
+                                <div id="acct-name" class="account-name">Google User</div>
+                                <div id="acct-email" class="account-email"></div>
+                                <div id="acct-last-sync" class="sync-meta">Synced to Google Drive</div>
+                            </div>
+                        </div>
+                        <div class="action-grid">
+                            <button id="btn-google-sync" type="button" class="btn-sm sky">Sync Now</button>
+                            <button id="btn-google-signout" type="button" class="btn-sm">Sign Out</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label"><span>Rest Duration</span><span id="lbl-rest-val">30s</span></div>
+                    <div class="rest-pills">
+                        <button type="button" class="rest-pill" data-rest="20">20s</button>
+                        <button type="button" class="rest-pill active" data-rest="30">30s</button>
+                        <button type="button" class="rest-pill" data-rest="45">45s</button>
+                        <button type="button" class="rest-pill" data-rest="60">60s</button>
+                    </div>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label"><span>Audio Over Music</span><span id="lbl-vol-val">80%</span></div>
+                    <div class="row-between">
+                        <button id="btn-sound-toggle" type="button" class="btn-sm emerald">Sound: ON</button>
+                        <button id="btn-test-beep" type="button" class="btn-sm">Test Beep</button>
+                    </div>
+                    <div class="volume-row">
+                        <input id="volume-slider" type="range" min="0" max="100" value="80" aria-label="Volume">
+                    </div>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label"><span>Session &amp; Stats</span></div>
+                    <div class="action-grid">
+                        <button id="btn-warmup" type="button" class="btn-sm purple">5m Warm-Up</button>
+                        <button id="btn-open-stats" type="button" class="btn-sm emerald">Stats &amp; Exercises</button>
+                    </div>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-label"><span>Backup &amp; Reset</span><span>JSON / Local</span></div>
+                    <div class="action-grid">
+                        <button id="btn-export-json" type="button" class="btn-sm">Export JSON</button>
+                        <button id="btn-import-json" type="button" class="btn-sm">Import JSON</button>
+                    </div>
+                    <input id="input-import-file" type="file" accept="application/json" class="hidden">
+                    <button id="btn-reset-workout" type="button" class="btn-sm danger" style="width:100%;margin-top:8px;">Reset Workout</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <main class="app-shell">
+        <section class="hero-screen">
+            <header class="top-bar">
+                <div class="top-bar-left">
+                    <button id="btn-open-drawer" type="button" class="pill-btn">☰ Menu</button>
+                    <button id="btn-guide-toggle" type="button" class="pill-btn">Guide</button>
+                </div>
+                <div class="top-bar-right">
+                    <span id="pill-sync" class="status-chip syncing hidden">SYNCING</span>
+                    <span id="pill-mute" class="status-chip muted hidden">MUTED</span>
+                    <button id="btn-top-stats" type="button" class="pill-btn">Stats</button>
+                </div>
+            </header>
+
+            <div class="timer-stage">
+                <div class="phase-meta">
+                    <div class="phase-badges">
+                        <span id="phase-badge" class="phase-badge">WORK</span>
+                        <span class="paused-badge">PAUSED</span>
+                    </div>
+                    <h1 id="current-ex-name" class="exercise-title">Plank Rotations</h1>
+                    <div class="exercise-sub">
+                        <span id="current-ex-lvl" class="lvl-pill">Lvl 0</span>
+                        <span id="current-set-text">Set 1 / 3</span>
+                    </div>
+                </div>
+
+                <div id="guide-card" class="guide-card hidden">
+                    <div id="guide-svg" class="guide-svg-wrap"></div>
+                    <div class="guide-text">
+                        <div class="guide-label">Form Cue</div>
+                        <p id="guide-cue" class="guide-cue"></p>
+                    </div>
+                </div>
+
+                <div class="ring-container">
+                    <svg class="timer-svg" viewBox="0 0 260 260" aria-hidden="true">
+                        <circle class="ring-track" cx="130" cy="130" r="118"></circle>
+                        <circle id="ring-progress" class="ring-progress" cx="130" cy="130" r="118"></circle>
+                    </svg>
+                    <div class="timer-readout">
+                        <div id="time-digits" class="time-digits">30</div>
+                        <div id="time-unit" class="time-unit">SECONDS</div>
+                    </div>
+                </div>
+
+                <div class="adjust-row">
+                    <button id="btn-minus-5" type="button" class="adj-btn">-5s</button>
+                    <button id="btn-plus-5" type="button" class="adj-btn">+5s</button>
+                    <button id="btn-plus-15" type="button" class="adj-btn rest-plus hidden">+15s</button>
+                </div>
+
+                <div class="transport-bar">
+                    <button id="btn-prev" type="button" class="transport-side" aria-label="Previous step">
+                        <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                    </button>
+                    <button id="btn-play-pause" type="button" class="transport-play" aria-label="Play or Pause">
+                        <svg id="icon-play" width="34" height="34" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="icon-pause" class="hidden" width="34" height="34" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                    </button>
+                    <button id="btn-skip" type="button" class="transport-side" aria-label="Skip phase">
+                        <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="scroll-hint">Scroll for Routine</div>
+        </section>
+
+        <section class="queue-section">
+            <div class="section-head">
+                <h2 class="section-title">Routine</h2>
+                <span id="routine-progress-text" class="section-progress">0 / 24 sets</span>
+            </div>
+            <div id="routine-list" class="routine-list"></div>
+            <button id="btn-open-library" type="button" class="add-ex-btn">+ Add Exercise</button>
+        </section>
+    </main>
+
+    <!-- Options Modal -->
+    <div id="modal-options" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="opt-modal-title" class="modal-title">Exercise Options</h3>
+                <button id="btn-close-options" type="button" class="icon-close">✕</button>
+            </div>
+            <div class="opt-preview">
+                <div id="opt-svg" class="card-thumb"></div>
+                <div class="card-body">
+                    <div id="opt-variant-name" class="card-name"></div>
+                    <div id="opt-variant-meta" class="card-meta"></div>
+                </div>
+            </div>
+            <div class="opt-actions">
+                <div class="opt-row-2">
+                    <button id="btn-opt-easier" type="button" class="opt-btn">Easier (-)</button>
+                    <button id="btn-opt-harder" type="button" class="opt-btn">Harder (+)</button>
+                </div>
+                <button id="btn-opt-swap" type="button" class="opt-btn">Swap Exercise</button>
+                <div class="opt-row-2">
+                    <button id="btn-opt-up" type="button" class="opt-btn">Move Up</button>
+                    <button id="btn-opt-down" type="button" class="opt-btn">Move Down</button>
+                </div>
+                <button id="btn-opt-jump" type="button" class="opt-btn primary">Jump to Exercise</button>
+                <button id="btn-opt-remove" type="button" class="opt-btn danger">Remove</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Library Modal -->
+    <div id="modal-library" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 id="lib-modal-title" class="modal-title">Exercise Library</h3>
+                <button id="btn-close-library" type="button" class="icon-close">✕</button>
+            </div>
+            <div id="lib-cat-tabs" class="cat-tabs"></div>
+            <div id="lib-list" class="lib-list"></div>
+        </div>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="modal-stats" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 class="modal-title">Stats &amp; Activity</h3>
+                <button id="btn-close-stats" type="button" class="icon-close">✕</button>
+            </div>
+
+            <div id="stats-google-banner" style="margin-bottom:12px;"></div>
+
+            <div class="stats-tabs">
+                <button type="button" class="stats-tab active" data-stats-tab="overview">Overview</button>
+                <button type="button" class="stats-tab" data-stats-tab="exercises">By Exercise</button>
+                <button type="button" class="stats-tab" data-stats-tab="sessions">History</button>
+            </div>
+
+            <div id="stats-pane-overview">
+                <div class="kpi-grid">
+                    <div class="kpi-card"><div id="kpi-sessions" class="kpi-val">0</div><div class="kpi-label">Total Sessions</div></div>
+                    <div class="kpi-card"><div id="kpi-minutes" class="kpi-val">0</div><div class="kpi-label">Active Minutes</div></div>
+                    <div class="kpi-card"><div id="kpi-sets" class="kpi-val">0</div><div class="kpi-label">Completed Sets</div></div>
+                    <div class="kpi-card"><div id="kpi-streak" class="kpi-val">0d</div><div class="kpi-label">Current Streak</div></div>
+                </div>
+                <div class="heatmap-wrap">
+                    <div class="setting-label" style="margin-bottom:8px;"><span>20-Week Activity</span><span>Less / More</span></div>
+                    <div id="heatmap-grid" class="heatmap-grid"></div>
+                </div>
+                <div class="chart-wrap">
+                    <div class="setting-label" style="margin-bottom:8px;"><span>Volume Trend</span><span style="color:var(--emerald)">Sets</span></div>
+                    <div id="trend-chart"></div>
+                </div>
+            </div>
+
+            <div id="stats-pane-exercises" class="hidden">
+                <div id="ex-stats-list" class="ex-stats-list"></div>
+            </div>
+
+            <div id="stats-pane-sessions" class="hidden">
+                <div id="history-list" class="history-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Confirmation Modal -->
+    <div id="modal-reset" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-card" style="max-width:360px;">
+            <div class="modal-head">
+                <h3 class="modal-title">Reset Workout?</h3>
+            </div>
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 16px;">This resets current set progress to 0. Your logged Stats history will be kept.</p>
+            <div class="opt-row-2">
+                <button id="btn-cancel-reset" type="button" class="opt-btn">Cancel</button>
+                <button id="btn-confirm-reset" type="button" class="opt-btn danger">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+    (function () {
+        'use strict';
+
+        // Public Google OAuth Web Client ID (project evocative-tide-366706)
+        const GOOGLE_WEB_CLIENT_ID = '733431552935-gdj4blhk4ach7pbuphfnshhqjjoo8hh8.apps.googleusercontent.com';
+        const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+        const CLOUD_FILENAME = 'handstand-timer-cloud-v1.json';
+
+        const SVGS = {
+            plankRot: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="24" cy="24" r="4.5"/><path d="M26 28 L56 44"/><path d="M30 30 L28 48"/><path d="M34 26 L44 10"/></svg>',
+            wallHs: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="56" y1="6" x2="56" y2="50" stroke="#3f3f46" stroke-width="2.5"/><line x1="12" y1="50" x2="68" y2="50" stroke="#3f3f46" stroke-width="2"/><circle cx="44" cy="37" r="4"/><path d="M44 48 L44 30 L48 10"/><path d="M48 10 L54 10"/></svg>',
+            pikeTaps: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="28" cy="31" r="4"/><path d="M22 48 L32 24 L42 16 L60 48"/><path d="M32 24 L37 30" stroke="#fbbf24"/></svg>',
+            frog: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="48" x2="72" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="25" cy="30" r="4.5"/><path d="M34 48 L36 33 L52 26 L46 38 L58 38"/></svg>',
+            pikePush: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="23" cy="39" r="4"/><path d="M28 48 L32 34 L44 16 L62 48"/></svg>',
+            hollow: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="22" cy="33" r="4"/><path d="M12 24 L24 38 Q40 48 54 40 L70 30"/></svg>',
+            lsit: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="48" x2="72" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="28" cy="18" r="4.5"/><path d="M28 24 L28 38 L60 38"/><path d="M32 28 L32 48"/></svg>',
+            superman: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="26" cy="31" r="4"/><path d="M10 24 L26 35 Q40 44 54 37 L70 28"/></svg>',
+            wristPrep: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#c084fc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="24" cy="24" r="4"/><path d="M26 28 L52 28 L52 48"/><path d="M30 28 L26 48"/><path d="M52 48 L64 48"/></svg>',
+            scapPush: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="22" cy="26" r="4"/><path d="M26 30 L64 46"/><path d="M28 31 L28 48"/></svg>',
+            kickUp: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="48" x2="72" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="34" cy="36" r="4"/><path d="M34 48 L36 30 L48 12"/><path d="M36 30 L56 36"/></svg>',
+            heelPull: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="58" y1="6" x2="58" y2="50" stroke="#3f3f46" stroke-width="2.5"/><line x1="12" y1="50" x2="68" y2="50" stroke="#3f3f46" stroke-width="2"/><circle cx="42" cy="37" r="4"/><path d="M42 48 L42 28 L44 10"/><path d="M44 10 L56 14" stroke-dasharray="3 3"/></svg>',
+            pseudoPlanche: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="18" cy="28" r="4"/><path d="M22 31 L62 46"/><path d="M34 36 L26 48"/></svg>',
+            archHold: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="24" cy="29" r="4"/><path d="M12 22 L28 36 Q42 44 56 36 L70 24"/></svg>',
+            sidePlank: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="22" cy="24" r="4"/><path d="M26 28 L64 46"/><path d="M28 30 L28 48"/><path d="M28 28 L28 12"/></svg>'
+        };
+
+        const EXERCISE_LIBRARY = [
+            { id: 'plank_rotations', name: 'Plank Rotations', category: 'Warm-Up', sets: 3, baseSec: 30, svg: SVGS.plankRot, cue: 'Stack shoulders over wrists and rotate torso smoothly without sagging hips.',
+              levels: [{ name: 'Knee Plank Rotations', sec: 25 }, { name: 'Plank Rotations', sec: 30 }, { name: 'Slow-Tempo Plank Rotations', sec: 35 }, { name: 'Plank Rotation + Reach Under', sec: 35 }, { name: 'High Plank Side-Hold Rotations', sec: 40 }, { name: 'Elevated-Feet Plank Rotations', sec: 40 }, { name: 'Star Plank Rotations', sec: 45 }] },
+            { id: 'chest_to_wall_hs', name: 'Chest-to-Wall Hold', category: 'Balance', sets: 3, baseSec: 25, svg: SVGS.wallHs, cue: 'Push tall through shoulders, squeeze glutes, and press fingertips into the floor.',
+              levels: [{ name: 'Elevated Pike Wall Hold', sec: 20 }, { name: 'Chest-to-Wall Hold', sec: 25 }, { name: 'Close Chest-to-Wall Hold', sec: 30 }, { name: 'Chest-to-Wall Toe Pulls', sec: 30 }, { name: 'Chest-to-Wall Shoulder Taps', sec: 35 }, { name: 'Freestanding Tuck Handstand', sec: 25 }, { name: 'Freestanding Straight Handstand', sec: 30 }] },
+            { id: 'pike_shoulder_taps', name: 'Pike Shoulder Taps', category: 'Balance', sets: 3, baseSec: 30, svg: SVGS.pikeTaps, cue: 'Shift weight gently onto the supporting palm before lifting the other hand.',
+              levels: [{ name: 'High Plank Shoulder Taps', sec: 25 }, { name: 'Pike Shoulder Taps', sec: 30 }, { name: 'Elevated Pike Shoulder Taps', sec: 30 }, { name: 'Wall-Supported Handstand Taps', sec: 30 }, { name: 'Chest-to-Wall Hip Taps', sec: 30 }, { name: 'Slow 2s-Pause Wall Taps', sec: 35 }, { name: 'Freestanding Weight Shifts', sec: 30 }] },
+            { id: 'frog_stand', name: 'Frog Stand', category: 'Balance', sets: 3, baseSec: 20, svg: SVGS.frog, cue: 'Lean forward slowly until toes float; grip the floor with bent fingertips.',
+              levels: [{ name: 'Supported Frog Lean (Toes Down)', sec: 20 }, { name: 'Frog Stand', sec: 20 }, { name: 'High-Knee Crow Pose', sec: 25 }, { name: 'Straight-Arm Crane Pose', sec: 20 }, { name: 'Frog Stand to Tuck Press', sec: 25 }, { name: 'Tuck Planche Hold', sec: 20 }, { name: 'Advanced Tuck Planche', sec: 20 }] },
+            { id: 'pike_pushups', name: 'Pike Push Ups', category: 'Strength', sets: 3, baseSec: 30, svg: SVGS.pikePush, cue: 'Lower head forward of hands to form a tripod, then press straight back up.',
+              levels: [{ name: 'Knee Pike Push Ups', sec: 25 }, { name: 'Pike Push Ups', sec: 30 }, { name: 'Elevated-Feet Pike Push Ups', sec: 30 }, { name: 'Deficit Pike Push Ups', sec: 30 }, { name: 'Wall HSPU Negatives', sec: 30 }, { name: 'Chest-to-Wall HSPU', sec: 30 }, { name: 'Freestanding HSPU', sec: 30 }] },
+            { id: 'hollow_body_hold', name: 'Hollow Body Hold', category: 'Core', sets: 3, baseSec: 25, svg: SVGS.hollow, cue: 'Glue your lower back flat to the floor and reach arms overhead by your ears.',
+              levels: [{ name: 'Tucked Hollow Hold', sec: 20 }, { name: 'Hollow Body Hold', sec: 25 }, { name: 'Arms-Overhead Hollow Hold', sec: 30 }, { name: 'Hollow Body Rocks', sec: 30 }, { name: 'Weighted Hollow Body Hold', sec: 30 }, { name: 'Hollow-to-V-Up Transitions', sec: 35 }, { name: 'Dragon Flag Negatives', sec: 30 }] },
+            { id: 'lsit_hold', name: 'L-Sit Hold', category: 'Core', sets: 3, baseSec: 15, svg: SVGS.lsit, cue: 'Depress shoulders down away from ears and lock elbows completely straight.',
+              levels: [{ name: 'Seated Leg Lifts', sec: 20 }, { name: 'L-Sit Hold', sec: 15 }, { name: 'One-Leg Extended L-Sit', sec: 20 }, { name: 'Full Floor L-Sit', sec: 20 }, { name: 'L-Sit to Tuck Planche', sec: 20 }, { name: 'V-Sit Hold', sec: 15 }, { name: 'Manna Progression Hold', sec: 15 }] },
+            { id: 'superman_raises', name: 'Superman Raises', category: 'Back', sets: 3, baseSec: 30, svg: SVGS.superman, cue: 'Lift chest and thighs together with a 1-second squeeze at the top.',
+              levels: [{ name: 'Alternating Bird-Dog Raises', sec: 25 }, { name: 'Superman Raises', sec: 30 }, { name: 'Superman Hold + Swimmers', sec: 30 }, { name: 'Arch Body Hold (Arms Overhead)', sec: 30 }, { name: 'Arch Body Rocks', sec: 30 }, { name: 'Weighted Arch Raises', sec: 35 }, { name: 'Reverse Hyperextension Hold', sec: 35 }] },
+            { id: 'wrist_prep', name: 'Wrist Rocks & Finger Pulses', category: 'Warm-Up', sets: 3, baseSec: 30, svg: SVGS.wristPrep, cue: 'Keep palms flat and lean gently over fingers; lift heels of palms under control.',
+              levels: [{ name: 'Seated Wrist Circles', sec: 25 }, { name: 'Wrist Rocks & Finger Pulses', sec: 30 }, { name: 'First-Knuckle Raises (Knees)', sec: 30 }, { name: 'Back-of-Hand Wrist Stretches', sec: 30 }, { name: 'Plank First-Knuckle Raises', sec: 30 }, { name: 'Fingertip Plank Hold', sec: 25 }, { name: 'Fingertip Push Ups', sec: 25 }] },
+            { id: 'scapular_pushups', name: 'Scapular Push Ups', category: 'Warm-Up', sets: 3, baseSec: 30, svg: SVGS.scapPush, cue: 'Keep elbows locked straight; protract and retract shoulder blades smoothly.',
+              levels: [{ name: 'Quadruped Scapular Shrugs', sec: 25 }, { name: 'Scapular Push Ups', sec: 30 }, { name: 'Elevated-Feet Scapular Push Ups', sec: 30 }, { name: 'Pike Scapular Shrugs', sec: 30 }, { name: 'Wall Handstand Shrugs', sec: 25 }, { name: 'One-Arm Scapular Push Ups', sec: 25 }, { name: 'Freestanding Handstand Shrugs', sec: 25 }] },
+            { id: 'wall_kickups', name: 'Controlled Wall Kick-Ups', category: 'Balance', sets: 3, baseSec: 30, svg: SVGS.kickUp, cue: 'Kick softly so heels barely kiss the wall; keep arms locked before takeoff.',
+              levels: [{ name: 'L-Kick Hops', sec: 25 }, { name: 'Controlled Wall Kick-Ups', sec: 30 }, { name: 'Scissor-Leg Balance Kick-Ups', sec: 30 }, { name: 'Tuck Jump to Handstand', sec: 30 }, { name: 'Straddle Jump to Handstand', sec: 30 }, { name: 'Slow Negative Press to Floor', sec: 30 }, { name: 'Straddle Press to Handstand', sec: 30 }] },
+            { id: 'heel_pulls', name: 'Back-to-Wall Heel Pulls', category: 'Balance', sets: 3, baseSec: 25, svg: SVGS.heelPull, cue: 'Press fingertips hard into the floor to pull heels off the wall into balance.',
+              levels: [{ name: 'Back-to-Wall Handstand Hold', sec: 20 }, { name: 'Back-to-Wall Heel Pulls', sec: 25 }, { name: 'Single-Leg Wall Balance Holds', sec: 25 }, { name: '5-Second Freestanding Float', sec: 25 }, { name: '15-Second Freestanding Float', sec: 30 }, { name: 'Handstand Shape Changes', sec: 30 }, { name: 'Pirouette Bail & Re-Balance', sec: 30 }] },
+            { id: 'pseudo_planche', name: 'Pseudo-Planche Push Ups', category: 'Strength', sets: 3, baseSec: 30, svg: SVGS.pseudoPlanche, cue: 'Turn fingers slightly out and lean shoulders well past wrists on every rep.',
+              levels: [{ name: 'Planche Lean Hold', sec: 25 }, { name: 'Pseudo-Planche Push Ups', sec: 30 }, { name: 'Deep-Lean Pseudo-Planche Push Ups', sec: 30 }, { name: 'Elevated Pseudo-Planche Push Ups', sec: 30 }, { name: 'Tuck Planche Push Up Negatives', sec: 25 }, { name: 'Tuck Planche Push Ups', sec: 25 }, { name: 'Straddle Planche Push Ups', sec: 25 }] },
+            { id: 'arch_body_hold', name: 'Arch Body Hold', category: 'Back', sets: 3, baseSec: 25, svg: SVGS.archHold, cue: 'Squeeze glutes, point toes, and hold a smooth bow shape off the floor.',
+              levels: [{ name: 'Prone Cobra Hold', sec: 20 }, { name: 'Arch Body Hold', sec: 25 }, { name: 'Arms-Overhead Arch Hold', sec: 30 }, { name: 'Arch Body Rocks', sec: 30 }, { name: 'Hollow-to-Arch Floor Rolls', sec: 35 }, { name: 'Weighted Arch Hold', sec: 30 }, { name: 'Full Bridge Push-Up Hold', sec: 30 }] },
+            { id: 'side_plank_hold', name: 'Side Plank Hold', category: 'Core', sets: 3, baseSec: 30, svg: SVGS.sidePlank, cue: 'Drive hips high in one straight line from ankles through shoulders.',
+              levels: [{ name: 'Knee Side Plank Hold', sec: 25 }, { name: 'Side Plank Hold', sec: 30 }, { name: 'Side Plank Hip Dips', sec: 30 }, { name: 'Star Side Plank Hold', sec: 30 }, { name: 'Side Plank Crunch', sec: 35 }, { name: 'Copenhagen Side Plank', sec: 25 }, { name: 'Human Flag Tuck Hold', sec: 20 }] }
+        ];
+
+        const DEFAULT_ROUTINE_IDS = ['plank_rotations', 'chest_to_wall_hs', 'pike_shoulder_taps', 'frog_stand', 'pike_pushups', 'hollow_body_hold', 'lsit_hold', 'superman_raises'];
+        const LIB_BY_ID = {};
+        EXERCISE_LIBRARY.forEach(ex => { LIB_BY_ID[ex.id] = ex; });
+
+        function getVariant(exId, level) {
+            const base = LIB_BY_ID[exId] || EXERCISE_LIBRARY[0];
+            const clamped = Math.max(-1, Math.min(5, Number(level) || 0));
+            const v = base.levels[clamped + 1] || base.levels[1];
+            return { id: base.id, category: base.category, svg: base.svg, cue: base.cue, sets: base.sets, level: clamped, name: v.name, sec: v.sec };
+        }
+        function formatLevelBadge(lvl) { return lvl > 0 ? ('Lvl +' + lvl) : ('Lvl ' + lvl); }
+        function formatDuration(sec) {
+            const s = Math.max(0, Math.round(sec || 0));
+            const m = Math.floor(s / 60);
+            const r = s % 60;
+            return m > 0 ? (m + 'm ' + (r ? r + 's' : '')) : (r + 's');
+        }
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        const STORAGE_KEY = 'hs_timer_state_v7';
+        const HISTORY_KEY = 'hs_timer_history_v7';
+        const EX_STATS_KEY = 'hs_timer_exstats_v7';
+        const AUTH_PROFILE_KEY = 'hs_timer_google_profile_v7';
+        const AUTH_TOKEN_KEY = 'hs_timer_google_token_v7';
+
+        function buildDefaultRoutine() {
+            return DEFAULT_ROUTINE_IDS.map((id, idx) => ({ uid: id + '_' + idx, exId: id, level: 0, completedSets: 0 }));
+        }
+
+        const state = {
+            routine: buildDefaultRoutine(),
+            routineUpdatedAt: 0,
+            currentIndex: 0,
+            currentSet: 1,
+            phase: 'WORK',
+            isRunning: false,
+            remainingMs: 30000,
+            totalMs: 30000,
+            phaseEndTimestamp: null,
+            restSec: 30,
+            volume: 0.80,
+            isMuted: false,
+            guideOpen: false,
+            lastBeepSec: null,
+            lastRenderedSec: null,
+            activeOptionsUid: null,
+            swapTargetUid: null,
+            libCategory: 'All',
+            statsTab: 'overview',
+            currentSessionId: 's_' + Date.now(),
+            history: {},        // { 'YYYY-MM-DD': { date, sets, activeSec, avgLevelSum, avgLevelCount, sessionIds: [], exercises: { exId: { sets, activeSec, maxLevel } } } }
+            exerciseStats: {},  // { exId: { sets, activeSec, maxLevel, lastDate } }
+            google: {
+                profile: null,      // { name, email, picture }
+                accessToken: null,
+                tokenExpiresAt: 0,
+                cloudFileId: null,
+                lastSyncAt: 0,
+                isSyncing: false
+            }
+        };
+
+        // Native iOS WKWebView bridge helpers
+        function isNativeIOS() {
+            return Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.handstandNative);
+        }
+        function postNative(payload) {
+            if (!isNativeIOS()) return false;
+            try {
+                window.webkit.messageHandlers.handstandNative.postMessage(payload);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function safeLocalGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+        function safeLocalSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+        function safeSessionGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+        function safeSessionSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+
+        function persistState() {
+            safeLocalSet(STORAGE_KEY, JSON.stringify({
+                routine: state.routine,
+                routineUpdatedAt: state.routineUpdatedAt,
+                currentIndex: state.currentIndex,
+                currentSet: state.currentSet,
+                phase: state.phase,
+                isRunning: state.isRunning,
+                remainingMs: state.remainingMs,
+                totalMs: state.totalMs,
+                phaseEndTimestamp: state.phaseEndTimestamp,
+                restSec: state.restSec,
+                volume: state.volume,
+                isMuted: state.isMuted,
+                guideOpen: state.guideOpen,
+                currentSessionId: state.currentSessionId
+            }));
+        }
+        function persistStats() {
+            safeLocalSet(HISTORY_KEY, JSON.stringify(state.history));
+            safeLocalSet(EX_STATS_KEY, JSON.stringify(state.exerciseStats));
+        }
+        function persistGoogleProfile() {
+            if (state.google.profile) {
+                safeLocalSet(AUTH_PROFILE_KEY, JSON.stringify({
+                    profile: state.google.profile,
+                    lastSyncAt: state.google.lastSyncAt,
+                    cloudFileId: state.google.cloudFileId
+                }));
+            } else {
+                try { localStorage.removeItem(AUTH_PROFILE_KEY); } catch (e) {}
+            }
+            if (state.google.accessToken && state.google.tokenExpiresAt > Date.now()) {
+                safeSessionSet(AUTH_TOKEN_KEY, JSON.stringify({
+                    accessToken: state.google.accessToken,
+                    tokenExpiresAt: state.google.tokenExpiresAt
+                }));
+            } else {
+                try { sessionStorage.removeItem(AUTH_TOKEN_KEY); } catch (e) {}
+            }
+        }
+
+        function rebuildExerciseStatsFromHistory() {
+            const rebuilt = {};
+            Object.keys(state.history).sort().forEach(dateKey => {
+                const entry = state.history[dateKey];
+                if (!entry || !entry.exercises) return;
+                Object.keys(entry.exercises).forEach(exId => {
+                    const ex = entry.exercises[exId];
+                    if (!ex || !ex.sets) return;
+                    const cur = rebuilt[exId] || { sets: 0, activeSec: 0, maxLevel: -1, lastDate: '' };
+                    cur.sets += Number(ex.sets) || 0;
+                    cur.activeSec += Number(ex.activeSec) || 0;
+                    cur.maxLevel = Math.max(cur.maxLevel, Number(ex.maxLevel ?? 0));
+                    if (dateKey > cur.lastDate) cur.lastDate = dateKey;
+                    rebuilt[exId] = cur;
+                });
+            });
+            // Merge with any legacy exerciseStats keys not in history
+            Object.keys(state.exerciseStats).forEach(exId => {
+                const existing = state.exerciseStats[exId];
+                if (!rebuilt[exId] && existing && existing.sets > 0) {
+                    rebuilt[exId] = existing;
+                } else if (rebuilt[exId] && existing) {
+                    rebuilt[exId].sets = Math.max(rebuilt[exId].sets, existing.sets || 0);
+                    rebuilt[exId].activeSec = Math.max(rebuilt[exId].activeSec, existing.activeSec || 0);
+                    rebuilt[exId].maxLevel = Math.max(rebuilt[exId].maxLevel, existing.maxLevel ?? -1);
+                    if ((existing.lastDate || '') > rebuilt[exId].lastDate) rebuilt[exId].lastDate = existing.lastDate;
+                }
+            });
+            state.exerciseStats = rebuilt;
+        }
+
+        function hydrateState() {
+            // Migrate v6 history if v7 is empty
+            try {
+                const h = JSON.parse(safeLocalGet(HISTORY_KEY) || safeLocalGet('hs_timer_history_v6') || '{}');
+                if (h && typeof h === 'object') state.history = h;
+            } catch (e) {}
+            try {
+                const es = JSON.parse(safeLocalGet(EX_STATS_KEY) || '{}');
+                if (es && typeof es === 'object') state.exerciseStats = es;
+            } catch (e) {}
+            rebuildExerciseStatsFromHistory();
+
+            try {
+                const gp = JSON.parse(safeLocalGet(AUTH_PROFILE_KEY) || 'null');
+                if (gp && gp.profile) {
+                    state.google.profile = gp.profile;
+                    state.google.lastSyncAt = gp.lastSyncAt || 0;
+                    state.google.cloudFileId = gp.cloudFileId || null;
+                }
+                const gt = JSON.parse(safeSessionGet(AUTH_TOKEN_KEY) || 'null');
+                if (gt && gt.accessToken && gt.tokenExpiresAt > Date.now() + 30000) {
+                    state.google.accessToken = gt.accessToken;
+                    state.google.tokenExpiresAt = gt.tokenExpiresAt;
+                }
+            } catch (e) {}
+
+            try {
+                const s = JSON.parse(safeLocalGet(STORAGE_KEY) || safeLocalGet('hs_timer_state_v6') || 'null');
+                if (!s) return;
+                if (Array.isArray(s.routine) && s.routine.length) {
+                    state.routine = s.routine.filter(i => i && LIB_BY_ID[i.exId]).map((i, idx) => ({
+                        uid: i.uid || (i.exId + '_' + idx),
+                        exId: i.exId,
+                        level: Math.max(-1, Math.min(5, Number(i.level) || 0)),
+                        completedSets: Math.max(0, Math.min(3, Number(i.completedSets) || 0))
+                    }));
+                }
+                if (!state.routine.length) state.routine = buildDefaultRoutine();
+                state.routineUpdatedAt = Number(s.routineUpdatedAt) || 0;
+                state.currentIndex = Math.max(0, Math.min(state.routine.length - 1, Number(s.currentIndex) || 0));
+                state.currentSet = Math.max(1, Math.min(3, Number(s.currentSet) || 1));
+                state.phase = ['WORK', 'REST', 'WARMUP', 'COMPLETE'].includes(s.phase) ? s.phase : 'WORK';
+                state.restSec = [20, 30, 45, 60].includes(Number(s.restSec)) ? Number(s.restSec) : 30;
+                state.volume = typeof s.volume === 'number' ? Math.max(0, Math.min(1, s.volume)) : 0.80;
+                state.isMuted = Boolean(s.isMuted);
+                state.guideOpen = Boolean(s.guideOpen);
+                state.totalMs = Math.max(1000, Number(s.totalMs) || 30000);
+                state.remainingMs = Math.max(0, Number(s.remainingMs) || state.totalMs);
+                state.isRunning = Boolean(s.isRunning);
+                state.phaseEndTimestamp = typeof s.phaseEndTimestamp === 'number' ? s.phaseEndTimestamp : null;
+                if (s.currentSessionId) state.currentSessionId = s.currentSessionId;
+                if (state.isRunning && state.phaseEndTimestamp) catchUpFromWallClock(true);
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // Loud Ambient Web Audio Engine (mixes with music, NEVER pauses/ducks it)
+        // + Native iOS AVAudioSession (.playback, .mixWithOthers) bridge
+        // =========================================================================
+        let audioCtx = null, preGainNode = null, compressorNode = null, masterGainNode = null;
+
+        function configureAudioSession() {
+            try {
+                if ('audioSession' in navigator && navigator.audioSession) {
+                    navigator.audioSession.type = 'ambient';
+                }
+            } catch (e) {}
+        }
+
+        function ensureAudioGraph() {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return false;
+            if (!audioCtx) {
+                audioCtx = new Ctx();
+                preGainNode = audioCtx.createGain();
+                compressorNode = audioCtx.createDynamicsCompressor();
+                masterGainNode = audioCtx.createGain();
+                compressorNode.threshold.setValueAtTime(-8, audioCtx.currentTime);
+                compressorNode.knee.setValueAtTime(6, audioCtx.currentTime);
+                compressorNode.ratio.setValueAtTime(12, audioCtx.currentTime);
+                compressorNode.attack.setValueAtTime(0.002, audioCtx.currentTime);
+                compressorNode.release.setValueAtTime(0.05, audioCtx.currentTime);
+                preGainNode.connect(compressorNode);
+                compressorNode.connect(masterGainNode);
+                masterGainNode.connect(audioCtx.destination);
+            }
+            return true;
+        }
+
+        function unlockAudioEngine() {
+            if (isNativeIOS()) return;
+            configureAudioSession();
+            try {
+                if (ensureAudioGraph() && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        function scheduleWebCue(cueName, vol) {
+            const now = audioCtx.currentTime + 0.005;
+            preGainNode.gain.setValueAtTime(0.45 + vol * 1.9, now);
+            masterGainNode.gain.setValueAtTime(Math.max(0.001, vol), now);
+            const cues = {
+                beepWork: [[880, 0, 0.11]],
+                beepRest: [[660, 0, 0.11]],
+                go: [[880, 0, 0.13], [1174.66, 0.12, 0.22]],
+                rest: [[659.25, 0, 0.14], [523.25, 0.13, 0.22]],
+                complete: [[523.25, 0, 0.14], [659.25, 0.14, 0.14], [783.99, 0.28, 0.14], [1046.50, 0.42, 0.30]]
+            };
+            (cues[cueName] || cues.beepWork).forEach(([freq, offset, dur]) => {
+                const start = now + offset;
+                const vg = audioCtx.createGain();
+                vg.gain.setValueAtTime(0.0001, start);
+                vg.gain.linearRampToValueAtTime(1.0, start + 0.006);
+                vg.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+                vg.connect(preGainNode);
+
+                const osc1 = audioCtx.createOscillator();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq, start);
+                osc1.connect(vg);
+
+                const osc2 = audioCtx.createOscillator();
+                const hg = audioCtx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 2, start);
+                hg.gain.setValueAtTime(0.48, start);
+                osc2.connect(hg);
+                hg.connect(vg);
+
+                osc1.start(start);
+                osc2.start(start);
+                osc1.stop(start + dur + 0.02);
+                osc2.stop(start + dur + 0.02);
+            });
+        }
+
+        function playCue(cueName, force) {
+            if (!force && (state.isMuted || state.volume <= 0.001)) return;
+            const vol = Math.max(0.05, Math.min(1, state.volume));
+            if (isNativeIOS()) {
+                postNative({ type: 'playCue', cue: cueName, volume: vol });
+                return;
+            }
+            try {
+                configureAudioSession();
+                if (!ensureAudioGraph()) return;
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().then(() => scheduleWebCue(cueName, vol)).catch(() => {});
+                } else {
+                    scheduleWebCue(cueName, vol);
+                }
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // Always-On Screen Wake Lock (automatic while running — no setting needed)
+        // =========================================================================
+        let wakeLockSentinel = null;
+
+        async function requestWakeLock() {
+            if (isNativeIOS()) {
+                postNative({ type: 'setWakeLock', enabled: true });
+                return;
+            }
+            try {
+                if (navigator.wakeLock && navigator.wakeLock.request && !wakeLockSentinel) {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockSentinel.addEventListener('release', () => {
+                        wakeLockSentinel = null;
+                        // If still running & page is visible, re-acquire automatically
+                        if (state.isRunning && document.visibilityState === 'visible') {
+                            setTimeout(() => { if (state.isRunning) requestWakeLock(); }, 300);
+                        }
+                    });
+                }
+            } catch (e) {
+                wakeLockSentinel = null;
+            }
+        }
+
+        async function releaseWakeLock() {
+            if (isNativeIOS()) {
+                postNative({ type: 'setWakeLock', enabled: false });
+                return;
+            }
+            try {
+                if (wakeLockSentinel) {
+                    const s = wakeLockSentinel;
+                    wakeLockSentinel = null;
+                    await s.release();
+                }
+            } catch (e) {
+                wakeLockSentinel = null;
+            }
+        }
+
+        // =========================================================================
+        // Google Account Sign-In & Google Drive AppData Cloud Sync
+        // =========================================================================
+        let gisTokenClient = null;
+        let syncDebounceTimer = null;
+
+        function ensureGisClient() {
+            if (gisTokenClient) return true;
+            if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) return false;
+            gisTokenClient = window.google.accounts.oauth2.initTokenClient({
+                client_id: GOOGLE_WEB_CLIENT_ID,
+                scope: GOOGLE_SCOPES,
+                callback: async (resp) => {
+                    if (resp && resp.error) {
+                        showToast('Google Sign-In cancelled');
+                        return;
+                    }
+                    if (resp && resp.access_token) {
+                        const expiresIn = Number(resp.expires_in) || 3500;
+                        state.google.accessToken = resp.access_token;
+                        state.google.tokenExpiresAt = Date.now() + (expiresIn - 60) * 1000;
+                        await fetchGoogleProfile();
+                        persistGoogleProfile();
+                        renderGoogleUI();
+                        await syncWithGoogleDrive(true);
+                    }
+                }
+            });
+            return true;
+        }
+
+        async function fetchGoogleProfile() {
+            if (!state.google.accessToken) return;
+            try {
+                const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: 'Bearer ' + state.google.accessToken }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                state.google.profile = {
+                    name: data.name || data.email || 'Google User',
+                    email: data.email || '',
+                    picture: data.picture || ''
+                };
+            } catch (e) {}
+        }
+
+        function startGoogleSignIn() {
+            if (isNativeIOS()) {
+                postNative({ type: 'googleSignIn' });
+                return;
+            }
+            if (!ensureGisClient()) {
+                showToast('Google Sign-In is still loading, try again');
+                return;
+            }
+            try {
+                gisTokenClient.requestAccessToken({ prompt: state.google.profile ? '' : 'select_account' });
+            } catch (e) {
+                showToast('Could not open Google Sign-In');
+            }
+        }
+
+        function signOutGoogle() {
+            const token = state.google.accessToken;
+            if (isNativeIOS()) {
+                postNative({ type: 'googleSignOut' });
+            } else if (token && window.google && window.google.accounts && window.google.accounts.oauth2) {
+                try { window.google.accounts.oauth2.revoke(token, () => {}); } catch (e) {}
+            }
+            state.google.profile = null;
+            state.google.accessToken = null;
+            state.google.tokenExpiresAt = 0;
+            state.google.cloudFileId = null;
+            state.google.lastSyncAt = 0;
+            persistGoogleProfile();
+            renderGoogleUI();
+            if (!el.modalStats.classList.contains('hidden')) renderStatsModal();
+            showToast('Signed out of Google');
+        }
+
+        function mergeCloudPayload(localData, cloudData) {
+            const mergedHistory = Object.assign({}, localData.history || {});
+            const cloudHist = (cloudData && cloudData.history) || {};
+            Object.keys(cloudHist).forEach(dateKey => {
+                const c = cloudHist[dateKey];
+                const l = mergedHistory[dateKey];
+                if (!l) {
+                    mergedHistory[dateKey] = c;
+                } else {
+                    const sessionSet = new Set([...(l.sessionIds || []), ...(c.sessionIds || [])]);
+                    const mergedEx = Object.assign({}, l.exercises || {});
+                    Object.keys(c.exercises || {}).forEach(exId => {
+                        const ce = c.exercises[exId];
+                        const le = mergedEx[exId];
+                        if (!le) mergedEx[exId] = ce;
+                        else {
+                            mergedEx[exId] = {
+                                sets: Math.max(le.sets || 0, ce.sets || 0),
+                                activeSec: Math.max(le.activeSec || 0, ce.activeSec || 0),
+                                maxLevel: Math.max(le.maxLevel ?? -1, ce.maxLevel ?? -1)
+                            };
+                        }
+                    });
+                    mergedHistory[dateKey] = {
+                        date: dateKey,
+                        sets: Math.max(l.sets || 0, c.sets || 0),
+                        activeSec: Math.max(l.activeSec || 0, c.activeSec || 0),
+                        avgLevelSum: (c.sets || 0) > (l.sets || 0) ? (c.avgLevelSum || 0) : (l.avgLevelSum || 0),
+                        avgLevelCount: (c.sets || 0) > (l.sets || 0) ? (c.avgLevelCount || 0) : (l.avgLevelCount || 0),
+                        sessions: Math.max(sessionSet.size || 1, l.sessions || 1, c.sessions || 1),
+                        sessionIds: Array.from(sessionSet),
+                        exercises: mergedEx
+                    };
+                }
+            });
+
+            const mergedExStats = Object.assign({}, localData.exerciseStats || {});
+            const cloudEx = (cloudData && cloudData.exerciseStats) || {};
+            Object.keys(cloudEx).forEach(exId => {
+                const ce = cloudEx[exId];
+                const le = mergedExStats[exId];
+                if (!le) mergedExStats[exId] = ce;
+                else {
+                    mergedExStats[exId] = {
+                        sets: Math.max(le.sets || 0, ce.sets || 0),
+                        activeSec: Math.max(le.activeSec || 0, ce.activeSec || 0),
+                        maxLevel: Math.max(le.maxLevel ?? -1, ce.maxLevel ?? -1),
+                        lastDate: (ce.lastDate || '') > (le.lastDate || '') ? ce.lastDate : (le.lastDate || '')
+                    };
+                }
+            });
+
+            let routine = localData.routine;
+            let routineUpdatedAt = localData.routineUpdatedAt || 0;
+            if (cloudData && Array.isArray(cloudData.routine) && cloudData.routine.length && (cloudData.routineUpdatedAt || 0) > routineUpdatedAt) {
+                routine = cloudData.routine.filter(i => i && LIB_BY_ID[i.exId]);
+                routineUpdatedAt = cloudData.routineUpdatedAt;
+            }
+
+            return { history: mergedHistory, exerciseStats: mergedExStats, routine, routineUpdatedAt };
+        }
+
+        async function findOrReadCloudFile(token) {
+            const listUrl = 'https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,name,modifiedTime)&q=' +
+                encodeURIComponent("name='" + CLOUD_FILENAME + "' and trashed=false");
+            const res = await fetch(listUrl, { headers: { Authorization: 'Bearer ' + token } });
+            if (res.status === 401) throw new Error('AUTH_EXPIRED');
+            if (!res.ok) throw new Error('DRIVE_LIST_FAILED');
+            const data = await res.json();
+            const file = data.files && data.files[0];
+            if (!file) return { fileId: null, payload: null };
+
+            const contentRes = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(file.id) + '?alt=media', {
+                headers: { Authorization: 'Bearer ' + token }
+            });
+            if (!contentRes.ok) return { fileId: file.id, payload: null };
+            try {
+                const payload = await contentRes.json();
+                return { fileId: file.id, payload };
+            } catch (e) {
+                return { fileId: file.id, payload: null };
+            }
+        }
+
+        async function writeCloudFile(token, fileId, payloadObj) {
+            const boundary = 'hs_sync_boundary_' + Date.now();
+            const metadata = fileId ? { name: CLOUD_FILENAME } : { name: CLOUD_FILENAME, parents: ['appDataFolder'] };
+            const body =
+                '--' + boundary + '\r\n' +
+                'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+                JSON.stringify(metadata) + '\r\n' +
+                '--' + boundary + '\r\n' +
+                'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+                JSON.stringify(payloadObj) + '\r\n' +
+                '--' + boundary + '--';
+
+            const url = fileId
+                ? 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(fileId) + '?uploadType=multipart'
+                : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+            const res = await fetch(url, {
+                method: fileId ? 'PATCH' : 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + token,
+                    'Content-Type': 'multipart/related; boundary=' + boundary
+                },
+                body
+            });
+            if (res.status === 401) throw new Error('AUTH_EXPIRED');
+            if (!res.ok) throw new Error('DRIVE_WRITE_FAILED');
+            const saved = await res.json();
+            return saved.id || fileId;
+        }
+
+        async function syncWithGoogleDrive(showFeedback) {
+            if (state.google.isSyncing) return;
+            const hasValidToken = state.google.accessToken && state.google.tokenExpiresAt > Date.now() + 15000;
+            if (!hasValidToken) {
+                if (isNativeIOS() && state.google.profile) {
+                    postNative({ type: 'googleRefreshToken' });
+                    return;
+                }
+                if (showFeedback) startGoogleSignIn();
+                return;
+            }
+            state.google.isSyncing = true;
+            renderGoogleUI();
+            try {
+                const { fileId, payload: cloudData } = await findOrReadCloudFile(state.google.accessToken);
+                const merged = mergeCloudPayload({
+                    history: state.history,
+                    exerciseStats: state.exerciseStats,
+                    routine: state.routine,
+                    routineUpdatedAt: state.routineUpdatedAt
+                }, cloudData);
+
+                state.history = merged.history;
+                state.exerciseStats = merged.exerciseStats;
+                rebuildExerciseStatsFromHistory();
+                if (!state.isRunning && merged.routine && merged.routine.length) {
+                    state.routine = merged.routine;
+                    state.routineUpdatedAt = merged.routineUpdatedAt;
+                }
+                persistStats();
+                persistState();
+
+                const newFileId = await writeCloudFile(state.google.accessToken, fileId || state.google.cloudFileId, {
+                    version: 1,
+                    updatedAt: Date.now(),
+                    history: state.history,
+                    exerciseStats: state.exerciseStats,
+                    routine: state.routine,
+                    routineUpdatedAt: state.routineUpdatedAt
+                });
+                state.google.cloudFileId = newFileId;
+                state.google.lastSyncAt = Date.now();
+                persistGoogleProfile();
+                renderAll();
+                if (!el.modalStats.classList.contains('hidden')) renderStatsModal();
+                if (showFeedback) showToast('Synced with Google Drive');
+            } catch (err) {
+                if (err && err.message === 'AUTH_EXPIRED') {
+                    state.google.accessToken = null;
+                    state.google.tokenExpiresAt = 0;
+                    persistGoogleProfile();
+                    if (isNativeIOS()) postNative({ type: 'googleRefreshToken' });
+                    else if (showFeedback) showToast('Session expired — tap Sync to reconnect');
+                } else if (showFeedback) {
+                    showToast('Sync failed — saved locally');
+                }
+            } finally {
+                state.google.isSyncing = false;
+                renderGoogleUI();
+            }
+        }
+
+        function scheduleAutoSync() {
+            if (!state.google.profile) return;
+            if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+            syncDebounceTimer = setTimeout(() => { syncWithGoogleDrive(false); }, 2500);
+        }
+
+        // Exposed callback for native iOS Swift GoogleAuthManager
+        window.onNativeGoogleAuth = async function (payload) {
+            if (!payload || payload.error) {
+                if (payload && payload.error !== 'cancelled') showToast('Google Sign-In failed');
+                return;
+            }
+            state.google.accessToken = payload.accessToken || null;
+            state.google.tokenExpiresAt = payload.expiresAt || (Date.now() + 3400 * 1000);
+            if (payload.profile) {
+                state.google.profile = payload.profile;
+            } else if (state.google.accessToken) {
+                await fetchGoogleProfile();
+            }
+            persistGoogleProfile();
+            renderGoogleUI();
+            if (state.google.accessToken) {
+                await syncWithGoogleDrive(!payload.silent);
+            }
+        };
+
+        // =========================================================================
+        // Smooth 60/120 FPS rAF + 250ms wall-clock ticker
+        // =========================================================================
+        let tickInterval = null, rafId = null;
+        const RING_CIRCUMFERENCE = 2 * Math.PI * 118;
+
+        function startRafLoop() {
+            stopRafLoop();
+            if (!state.isRunning) return;
+            const frame = () => {
+                if (!state.isRunning || !state.phaseEndTimestamp) { rafId = null; return; }
+                const exactRemMs = Math.max(0, state.phaseEndTimestamp - Date.now());
+                state.remainingMs = exactRemMs;
+                const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, exactRemMs / state.totalMs)) : 0;
+                el.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+
+                const sec = Math.max(0, Math.ceil(exactRemMs / 1000));
+                if (sec !== state.lastRenderedSec) {
+                    state.lastRenderedSec = sec;
+                    el.timeDigits.textContent = String(sec);
+                    el.timeUnit.textContent = state.phase === 'COMPLETE' ? 'DONE' : (sec === 1 ? 'SECOND' : 'SECONDS');
+                    if (sec <= 3 && sec >= 1 && sec !== state.lastBeepSec) {
+                        state.lastBeepSec = sec;
+                        playCue(state.phase === 'WORK' ? 'beepWork' : 'beepRest');
+                    }
+                }
+                if (exactRemMs <= 0) { rafId = null; onTimerTick(false); return; }
+                rafId = requestAnimationFrame(frame);
+            };
+            rafId = requestAnimationFrame(frame);
+        }
+        function stopRafLoop() { if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } }
+        function startTicker() { stopTicker(); tickInterval = setInterval(() => onTimerTick(false), 250); startRafLoop(); }
+        function stopTicker() { if (tickInterval !== null) { clearInterval(tickInterval); tickInterval = null; } stopRafLoop(); }
+
+        function getTodayKey() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function logCompletedSet(exId, secWorked, level) {
+            const key = getTodayKey();
+            const entry = state.history[key] || {
+                date: key, sets: 0, activeSec: 0, avgLevelSum: 0, avgLevelCount: 0,
+                sessions: 1, sessionIds: [], exercises: {}
+            };
+            if (!Array.isArray(entry.sessionIds)) entry.sessionIds = [];
+            if (!entry.sessionIds.includes(state.currentSessionId)) entry.sessionIds.push(state.currentSessionId);
+            entry.sessions = Math.max(1, entry.sessionIds.length);
+            entry.sets += 1;
+            const sec = Math.max(1, Math.round(secWorked));
+            entry.activeSec += sec;
+            entry.avgLevelSum += Number(level) || 0;
+            entry.avgLevelCount += 1;
+            if (!entry.exercises) entry.exercises = {};
+            const dayEx = entry.exercises[exId] || { sets: 0, activeSec: 0, maxLevel: -1 };
+            dayEx.sets += 1;
+            dayEx.activeSec += sec;
+            dayEx.maxLevel = Math.max(dayEx.maxLevel, Number(level) || 0);
+            entry.exercises[exId] = dayEx;
+            state.history[key] = entry;
+
+            const totalEx = state.exerciseStats[exId] || { sets: 0, activeSec: 0, maxLevel: -1, lastDate: '' };
+            totalEx.sets += 1;
+            totalEx.activeSec += sec;
+            totalEx.maxLevel = Math.max(totalEx.maxLevel, Number(level) || 0);
+            totalEx.lastDate = key;
+            state.exerciseStats[exId] = totalEx;
+
+            persistStats();
+            scheduleAutoSync();
+        }
+
+        function getCurrentItem() {
+            if (!state.routine.length) return null;
+            if (state.currentIndex >= state.routine.length) state.currentIndex = state.routine.length - 1;
+            return state.routine[state.currentIndex];
+        }
+
+        // Returns the upcoming WORK target during REST (fixing next-exercise preview bug)
+        function getNextWorkTarget() {
+            const item = getCurrentItem();
+            if (!item) return null;
+            const v = getVariant(item.exId, item.level);
+            if (state.currentSet < v.sets) {
+                return { item, variant: v, setNum: state.currentSet + 1 };
+            }
+            if (state.currentIndex < state.routine.length - 1) {
+                const nextItem = state.routine[state.currentIndex + 1];
+                return { item: nextItem, variant: getVariant(nextItem.exId, nextItem.level), setNum: 1 };
+            }
+            return null;
+        }
+
+        function loadWorkPhase(autoStart) {
+            const item = getCurrentItem();
+            if (!item) {
+                state.phase = 'COMPLETE'; state.isRunning = false; state.remainingMs = 0;
+                state.totalMs = 1000; state.phaseEndTimestamp = null;
+                stopTicker(); releaseWakeLock(); return;
+            }
+            const v = getVariant(item.exId, item.level);
+            state.phase = 'WORK';
+            state.totalMs = v.sec * 1000;
+            state.remainingMs = state.totalMs;
+            state.lastBeepSec = null;
+            state.isRunning = Boolean(autoStart);
+            state.phaseEndTimestamp = state.isRunning ? Date.now() + state.remainingMs : null;
+        }
+
+        function advancePhase(isSilent, isManualSkip) {
+            if (state.phase === 'WARMUP') {
+                state.currentIndex = 0; state.currentSet = 1; loadWorkPhase(true);
+                if (!isSilent) playCue('go'); return;
+            }
+            if (state.phase === 'WORK') {
+                const item = getCurrentItem();
+                if (item) {
+                    const v = getVariant(item.exId, item.level);
+                    const elapsedSec = Math.round((state.totalMs - state.remainingMs) / 1000);
+                    item.completedSets = Math.min(v.sets, item.completedSets + 1);
+                    // Only log stats if naturally completed or >= 5s worked before skipping
+                    if (!isManualSkip) {
+                        logCompletedSet(item.exId, v.sec, item.level);
+                    } else if (elapsedSec >= 5) {
+                        logCompletedSet(item.exId, elapsedSec, item.level);
+                    }
+                    if (state.currentIndex >= state.routine.length - 1 && state.currentSet >= v.sets) {
+                        state.phase = 'COMPLETE'; state.isRunning = false; state.remainingMs = 0;
+                        state.totalMs = 1000; state.phaseEndTimestamp = null;
+                        stopTicker(); releaseWakeLock();
+                        if (!isSilent) playCue('complete');
+                        scheduleAutoSync();
+                        return;
+                    }
+                }
+                state.phase = 'REST';
+                state.totalMs = state.restSec * 1000;
+                state.remainingMs = state.totalMs;
+                state.lastBeepSec = null;
+                state.isRunning = true;
+                state.phaseEndTimestamp = Date.now() + state.remainingMs;
+                if (!isSilent) playCue('rest');
+                return;
+            }
+            if (state.phase === 'REST') {
+                const item = getCurrentItem();
+                const v = item ? getVariant(item.exId, item.level) : { sets: 3 };
+                if (state.currentSet < v.sets) {
+                    state.currentSet += 1;
+                } else if (state.currentIndex < state.routine.length - 1) {
+                    state.currentIndex += 1;
+                    state.currentSet = 1;
+                } else {
+                    state.phase = 'COMPLETE'; state.isRunning = false; state.remainingMs = 0;
+                    state.totalMs = 1000; state.phaseEndTimestamp = null;
+                    stopTicker(); releaseWakeLock();
+                    if (!isSilent) playCue('complete');
+                    scheduleAutoSync();
+                    return;
+                }
+                loadWorkPhase(true);
+                if (!isSilent) playCue('go');
+            }
+        }
+
+        // Fixed wall-clock catch-up: preserves exact phase durations instead of zeroing phaseEndTimestamp
+        function catchUpFromWallClock(isHydration) {
+            if (!state.isRunning || !state.phaseEndTimestamp) return;
+            const now = Date.now();
+            let guard = 0;
+            while (state.isRunning && state.phaseEndTimestamp && now >= state.phaseEndTimestamp && guard < 120) {
+                guard++;
+                const prevEnd = state.phaseEndTimestamp;
+                advancePhase(true, false);
+                if (state.isRunning && state.phaseEndTimestamp) {
+                    state.phaseEndTimestamp = prevEnd + state.totalMs;
+                    state.remainingMs = Math.max(0, state.phaseEndTimestamp - now);
+                }
+            }
+            if (state.isRunning && state.phaseEndTimestamp) {
+                state.remainingMs = Math.max(0, state.phaseEndTimestamp - Date.now());
+            }
+            if (!isHydration) { persistState(); renderAll(); }
+        }
+
+        function onTimerTick(isResume) {
+            if (!state.isRunning || !state.phaseEndTimestamp) return;
+            const now = Date.now();
+            const rem = state.phaseEndTimestamp - now;
+            if (rem <= 0) {
+                if (now - state.phaseEndTimestamp > 1500) { catchUpFromWallClock(false); return; }
+                advancePhase(false, false);
+                persistState();
+                renderAll();
+                return;
+            }
+            state.remainingMs = rem;
+            const sec = Math.ceil(rem / 1000);
+            if (!isResume && sec <= 3 && sec >= 1 && sec !== state.lastBeepSec) {
+                state.lastBeepSec = sec;
+                playCue(state.phase === 'WORK' ? 'beepWork' : 'beepRest');
+            }
+            updateTimerRingAndDigits();
+        }
+
+        function togglePlayPause() {
+            unlockAudioEngine();
+            if (state.phase === 'COMPLETE') { resetWorkoutSession(); return; }
+            if (state.isRunning) {
+                if (state.phaseEndTimestamp) state.remainingMs = Math.max(0, state.phaseEndTimestamp - Date.now());
+                state.isRunning = false;
+                state.phaseEndTimestamp = null;
+                stopTicker();
+                releaseWakeLock();
+            } else {
+                state.isRunning = true;
+                state.phaseEndTimestamp = Date.now() + state.remainingMs;
+                state.lastBeepSec = null;
+                startTicker();
+                requestWakeLock();
+            }
+            persistState();
+            renderAll();
+        }
+
+        function stepBackPrev() {
+            unlockAudioEngine();
+            state.isRunning = false; state.phaseEndTimestamp = null; state.lastBeepSec = null;
+            stopTicker(); releaseWakeLock();
+            if (state.phase === 'WARMUP') { state.totalMs = 300000; state.remainingMs = 300000; persistState(); renderAll(); return; }
+            if (state.phase === 'COMPLETE') {
+                state.currentIndex = Math.max(0, state.routine.length - 1);
+                const item = getCurrentItem();
+                if (item) { item.completedSets = Math.max(0, item.completedSets - 1); state.currentSet = Math.max(1, item.completedSets + 1); }
+                loadWorkPhase(false); persistState(); renderAll(); return;
+            }
+            if (state.phase === 'REST') {
+                const item = getCurrentItem();
+                if (item && item.completedSets > 0) { item.completedSets -= 1; state.currentSet = item.completedSets + 1; }
+                else if (state.currentIndex > 0) {
+                    state.currentIndex -= 1; const p = getCurrentItem();
+                    if (p) { p.completedSets = Math.max(0, p.completedSets - 1); state.currentSet = p.completedSets + 1; }
+                }
+                loadWorkPhase(false); persistState(); renderAll(); return;
+            }
+            const curr = getCurrentItem();
+            if (curr && curr.completedSets > 0) { state.phase = 'REST'; state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
+            else if (state.currentIndex > 0) {
+                state.currentIndex -= 1; const p = getCurrentItem();
+                const pv = p ? getVariant(p.exId, p.level) : { sets: 3 };
+                if (p && p.completedSets > 0) { state.currentSet = Math.min(pv.sets, p.completedSets); state.phase = 'REST'; state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
+                else { state.currentSet = 1; loadWorkPhase(false); }
+            } else { state.currentSet = 1; loadWorkPhase(false); }
+            persistState(); renderAll();
+        }
+
+        function skipCurrentPhase() {
+            unlockAudioEngine();
+            const wasRunning = state.isRunning;
+            state.lastBeepSec = null;
+            if (state.phase === 'COMPLETE') { resetWorkoutSession(); return; }
+            advancePhase(false, true);
+            if (state.phase === 'COMPLETE') { state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock(); }
+            else if (wasRunning) { state.isRunning = true; state.phaseEndTimestamp = Date.now() + state.remainingMs; startTicker(); requestWakeLock(); }
+            else { state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock(); }
+            persistState(); renderAll();
+        }
+
+        function startWarmUp() {
+            unlockAudioEngine();
+            state.phase = 'WARMUP'; state.totalMs = 300000; state.remainingMs = 300000;
+            state.isRunning = true; state.phaseEndTimestamp = Date.now() + state.remainingMs; state.lastBeepSec = null;
+            startTicker(); requestWakeLock(); closeDrawer(); persistState(); renderAll(); showToast('5-Minute Warm-Up Started');
+        }
+
+        function resetWorkoutSession() {
+            state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock();
+            state.currentSessionId = 's_' + Date.now();
+            state.routine.forEach(i => { i.completedSets = 0; });
+            state.currentIndex = 0; state.currentSet = 1; loadWorkPhase(false); persistState(); renderAll(); showToast('Workout Reset');
+        }
+
+        // =========================================================================
+        // DOM Cache & Rendering
+        // =========================================================================
+        let el = {};
+        function cacheDom() {
+            const $ = id => document.getElementById(id);
+            el = {
+                drawerOverlay: $('drawer-overlay'), btnOpenDrawer: $('btn-open-drawer'), btnCloseDrawer: $('btn-close-drawer'),
+                btnGuideToggle: $('btn-guide-toggle'), pillMute: $('pill-mute'), pillSync: $('pill-sync'), btnTopStats: $('btn-top-stats'),
+                lblSyncStatus: $('lbl-sync-status'), googleSignedOutBox: $('google-signed-out-box'), googleSignedInBox: $('google-signed-in-box'),
+                btnGoogleSignin: $('btn-google-signin'), btnGoogleSync: $('btn-google-sync'), btnGoogleSignout: $('btn-google-signout'),
+                acctAvatar: $('acct-avatar'), acctAvatarFallback: $('acct-avatar-fallback'), acctName: $('acct-name'), acctEmail: $('acct-email'), acctLastSync: $('acct-last-sync'),
+                phaseBadge: $('phase-badge'), currentExName: $('current-ex-name'), currentExLvl: $('current-ex-lvl'), currentSetText: $('current-set-text'),
+                guideCard: $('guide-card'), guideSvg: $('guide-svg'), guideCue: $('guide-cue'),
+                ringProgress: $('ring-progress'), timeDigits: $('time-digits'), timeUnit: $('time-unit'),
+                btnMinus5: $('btn-minus-5'), btnPlus5: $('btn-plus-5'), btnPlus15: $('btn-plus-15'),
+                btnPrev: $('btn-prev'), btnPlayPause: $('btn-play-pause'), iconPlay: $('icon-play'), iconPause: $('icon-pause'), btnSkip: $('btn-skip'),
+                routineList: $('routine-list'), routineProgressText: $('routine-progress-text'), btnOpenLibrary: $('btn-open-library'),
+                restPills: document.querySelectorAll('.rest-pill'), lblRestVal: $('lbl-rest-val'), lblVolVal: $('lbl-vol-val'),
+                btnSoundToggle: $('btn-sound-toggle'), btnTestBeep: $('btn-test-beep'), volumeSlider: $('volume-slider'),
+                btnWarmup: $('btn-warmup'), btnOpenStats: $('btn-open-stats'),
+                btnExportJson: $('btn-export-json'), btnImportJson: $('btn-import-json'), inputImportFile: $('input-import-file'),
+                btnResetWorkout: $('btn-reset-workout'),
+                modalOptions: $('modal-options'), btnCloseOptions: $('btn-close-options'), optModalTitle: $('opt-modal-title'),
+                optSvg: $('opt-svg'), optVariantName: $('opt-variant-name'), optVariantMeta: $('opt-variant-meta'),
+                btnOptEasier: $('btn-opt-easier'), btnOptHarder: $('btn-opt-harder'), btnOptSwap: $('btn-opt-swap'),
+                btnOptUp: $('btn-opt-up'), btnOptDown: $('btn-opt-down'), btnOptJump: $('btn-opt-jump'), btnOptRemove: $('btn-opt-remove'),
+                modalLibrary: $('modal-library'), btnCloseLibrary: $('btn-close-library'), libModalTitle: $('lib-modal-title'), libCatTabs: $('lib-cat-tabs'), libList: $('lib-list'),
+                modalStats: $('modal-stats'), btnCloseStats: $('btn-close-stats'), statsGoogleBanner: $('stats-google-banner'),
+                statsTabs: document.querySelectorAll('.stats-tab'),
+                statsPaneOverview: $('stats-pane-overview'), statsPaneExercises: $('stats-pane-exercises'), statsPaneSessions: $('stats-pane-sessions'),
+                kpiSessions: $('kpi-sessions'), kpiMinutes: $('kpi-minutes'), kpiSets: $('kpi-sets'), kpiStreak: $('kpi-streak'),
+                heatmapGrid: $('heatmap-grid'), trendChart: $('trend-chart'), exStatsList: $('ex-stats-list'), historyList: $('history-list'),
+                modalReset: $('modal-reset'), btnCancelReset: $('btn-cancel-reset'), btnConfirmReset: $('btn-confirm-reset'), toast: $('toast')
+            };
+            el.ringProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+        }
+
+        function syncBodyScrollLock() {
+            const anyOpen = !el.drawerOverlay.classList.contains('hidden') || !el.modalOptions.classList.contains('hidden') ||
+                            !el.modalLibrary.classList.contains('hidden') || !el.modalStats.classList.contains('hidden') || !el.modalReset.classList.contains('hidden');
+            document.body.classList.toggle('modal-open', anyOpen);
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            el.toast.textContent = msg; el.toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2400);
+        }
+
+        function updateTimerRingAndDigits() {
+            const sec = Math.max(0, Math.ceil(state.remainingMs / 1000));
+            state.lastRenderedSec = sec;
+            el.timeDigits.textContent = String(sec);
+            el.timeUnit.textContent = state.phase === 'COMPLETE' ? 'DONE' : (sec === 1 ? 'SECOND' : 'SECONDS');
+            const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, state.remainingMs / state.totalMs)) : 0;
+            el.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+        }
+
+        function renderHeaderAndPhase() {
+            document.body.setAttribute('data-phase', state.phase);
+            document.body.classList.toggle('is-paused', !state.isRunning && state.phase !== 'COMPLETE');
+            document.body.classList.toggle('guide-open', state.guideOpen);
+            el.iconPlay.classList.toggle('hidden', state.isRunning);
+            el.iconPause.classList.toggle('hidden', !state.isRunning);
+
+            if (state.phase === 'WARMUP') {
+                el.phaseBadge.textContent = 'WARM-UP';
+                el.currentExName.textContent = 'Wrist & Shoulder Warm-Up';
+                el.currentExLvl.textContent = 'Prep';
+                el.currentSetText.textContent = '5 min';
+                el.guideSvg.innerHTML = SVGS.wristPrep;
+                el.guideCue.textContent = 'Mobilize wrists, shoulders, and scapulae before loading handstands.';
+            } else if (state.phase === 'COMPLETE') {
+                el.phaseBadge.textContent = 'COMPLETE';
+                el.currentExName.textContent = 'Workout Complete';
+                el.currentExLvl.textContent = 'Logged';
+                el.currentSetText.textContent = 'Great session';
+                el.guideSvg.innerHTML = SVGS.wallHs;
+                el.guideCue.textContent = 'Your session has been automatically saved to Stats & Activity.';
+            } else if (state.phase === 'REST') {
+                const next = getNextWorkTarget();
+                const fallbackItem = getCurrentItem();
+                const v = next ? next.variant : (fallbackItem ? getVariant(fallbackItem.exId, fallbackItem.level) : getVariant('plank_rotations', 0));
+                const nextSetNum = next ? next.setNum : state.currentSet;
+                el.phaseBadge.textContent = 'REST';
+                el.currentExName.textContent = 'Next: ' + v.name;
+                el.currentExLvl.textContent = formatLevelBadge(v.level);
+                el.currentSetText.textContent = 'Up Next: Set ' + nextSetNum + ' / ' + v.sets;
+                el.guideSvg.innerHTML = v.svg;
+                el.guideCue.textContent = v.cue;
+            } else {
+                const item = getCurrentItem();
+                const v = item ? getVariant(item.exId, item.level) : getVariant('plank_rotations', 0);
+                el.phaseBadge.textContent = 'WORK';
+                el.currentExName.textContent = v.name;
+                el.currentExLvl.textContent = formatLevelBadge(v.level);
+                el.currentSetText.textContent = 'Set ' + state.currentSet + ' / ' + v.sets;
+                el.guideSvg.innerHTML = v.svg;
+                el.guideCue.textContent = v.cue;
+            }
+
+            el.guideCard.classList.toggle('hidden', !state.guideOpen);
+            el.btnGuideToggle.classList.toggle('active', state.guideOpen);
+            const isRest = state.phase === 'REST';
+            el.btnMinus5.classList.toggle('hidden', isRest || state.phase === 'COMPLETE');
+            el.btnPlus5.classList.toggle('hidden', isRest || state.phase === 'COMPLETE');
+            el.btnPlus15.classList.toggle('hidden', !isRest);
+        }
+
+        function renderSoundUI() {
+            const pct = Math.round(state.volume * 100);
+            el.lblVolVal.textContent = pct + '%';
+            el.volumeSlider.value = String(pct);
+            el.btnSoundToggle.textContent = state.isMuted ? 'Sound: OFF' : 'Sound: ON';
+            el.btnSoundToggle.classList.toggle('emerald', !state.isMuted);
+            el.btnSoundToggle.classList.toggle('danger', state.isMuted);
+            el.pillMute.classList.toggle('hidden', !state.isMuted);
+        }
+
+        function renderRestPills() {
+            el.lblRestVal.textContent = state.restSec + 's';
+            el.restPills.forEach(b => b.classList.toggle('active', Number(b.dataset.rest) === state.restSec));
+        }
+
+        function renderGoogleUI() {
+            const profile = state.google.profile;
+            el.pillSync.classList.toggle('hidden', !state.google.isSyncing);
+            if (!profile) {
+                el.googleSignedOutBox.classList.remove('hidden');
+                el.googleSignedInBox.classList.add('hidden');
+                el.lblSyncStatus.textContent = 'Local only';
+                el.lblSyncStatus.style.color = '';
+                return;
+            }
+            el.googleSignedOutBox.classList.add('hidden');
+            el.googleSignedInBox.classList.remove('hidden');
+            el.acctName.textContent = profile.name || 'Google Account';
+            el.acctEmail.textContent = profile.email || '';
+            if (profile.picture) {
+                el.acctAvatar.src = profile.picture;
+                el.acctAvatar.classList.remove('hidden');
+                el.acctAvatarFallback.classList.add('hidden');
+            } else {
+                el.acctAvatar.classList.add('hidden');
+                el.acctAvatarFallback.classList.remove('hidden');
+                el.acctAvatarFallback.textContent = (profile.name || profile.email || 'G')[0].toUpperCase();
+            }
+            if (state.google.isSyncing) {
+                el.lblSyncStatus.textContent = 'Syncing...';
+                el.lblSyncStatus.style.color = 'var(--sky-bright)';
+                el.acctLastSync.textContent = 'Syncing with Google Drive...';
+            } else if (state.google.lastSyncAt) {
+                const t = new Date(state.google.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                el.lblSyncStatus.textContent = 'Connected';
+                el.lblSyncStatus.style.color = 'var(--emerald)';
+                el.acctLastSync.textContent = 'Last synced at ' + t;
+            } else {
+                el.lblSyncStatus.textContent = 'Connected';
+                el.lblSyncStatus.style.color = 'var(--emerald)';
+                el.acctLastSync.textContent = 'Ready to sync';
+            }
+        }
+
+        function renderRoutine() {
+            let doneSets = 0, totalSets = 0;
+            el.routineList.innerHTML = '';
+            state.routine.forEach((item, idx) => {
+                const v = getVariant(item.exId, item.level);
+                doneSets += item.completedSets; totalSets += v.sets;
+                const card = document.createElement('div');
+                card.dataset.uid = item.uid;
+                card.className = 'routine-card' +
+                    (idx === state.currentIndex && state.phase !== 'COMPLETE' && state.phase !== 'WARMUP' ? ' is-current' : '') +
+                    (item.completedSets >= v.sets ? ' is-done' : '');
+                let dots = '';
+                for (let d = 0; d < v.sets; d++) dots += '<span class="set-dot' + (d < item.completedSets ? ' done' : '') + '"></span>';
+                card.innerHTML = '<div class="card-thumb">' + v.svg + '</div><div class="card-body"><div class="card-name">' + escapeHtml(v.name) + '</div><div class="card-meta"><span class="card-lvl">' + formatLevelBadge(v.level) + '</span><span>' + v.sets + ' x ' + v.sec + 's</span></div></div><button type="button" class="dot-handle" aria-label="Options or drag to reorder">' + dots + '</button>';
+                attachHandleInteraction(card.querySelector('.dot-handle'), card, item.uid);
+                el.routineList.appendChild(card);
+            });
+            el.routineProgressText.textContent = doneSets + ' / ' + totalSets + ' sets';
+        }
+
+        // Fixed touch Drag-and-Drop: reorders DOM nodes in-place without destroying captured pointer target
+        function attachHandleInteraction(handle, card, uid) {
+            let startY = 0, dragging = false;
+            handle.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                startY = e.clientY;
+                dragging = false;
+                try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+                const onMove = ev => {
+                    if (!dragging && Math.abs(ev.clientY - startY) > 10) {
+                        dragging = true;
+                        card.classList.add('dragging');
+                    }
+                    if (!dragging) return;
+                    const cards = Array.from(el.routineList.children);
+                    const currentIdx = cards.indexOf(card);
+                    for (let i = 0; i < cards.length; i++) {
+                        if (i === currentIdx) continue;
+                        const rect = cards[i].getBoundingClientRect();
+                        const mid = rect.top + rect.height / 2;
+                        if (ev.clientY < mid && i < currentIdx) {
+                            el.routineList.insertBefore(card, cards[i]);
+                            reorderRoutineArray(currentIdx, i);
+                            break;
+                        }
+                        if (ev.clientY > mid && i > currentIdx) {
+                            el.routineList.insertBefore(card, cards[i].nextSibling);
+                            reorderRoutineArray(currentIdx, i);
+                            break;
+                        }
+                    }
+                };
+                const onUp = () => {
+                    handle.removeEventListener('pointermove', onMove);
+                    handle.removeEventListener('pointerup', onUp);
+                    handle.removeEventListener('pointercancel', onUp);
+                    card.classList.remove('dragging');
+                    if (!dragging) openOptionsModal(uid);
+                    else {
+                        state.routineUpdatedAt = Date.now();
+                        persistState();
+                        renderAll();
+                        scheduleAutoSync();
+                    }
+                };
+                handle.addEventListener('pointermove', onMove);
+                handle.addEventListener('pointerup', onUp);
+                handle.addEventListener('pointercancel', onUp);
+            });
+        }
+
+        function reorderRoutineArray(fromIdx, toIdx) {
+            if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+            const currentUid = state.routine[state.currentIndex] ? state.routine[state.currentIndex].uid : null;
+            const moved = state.routine.splice(fromIdx, 1)[0];
+            state.routine.splice(toIdx, 0, moved);
+            if (currentUid) {
+                const n = state.routine.findIndex(r => r.uid === currentUid);
+                if (n >= 0) state.currentIndex = n;
+            }
+        }
+
+        function renderAll() {
+            renderHeaderAndPhase();
+            updateTimerRingAndDigits();
+            renderSoundUI();
+            renderRestPills();
+            renderGoogleUI();
+            renderRoutine();
+        }
+
+        function openDrawer() { el.drawerOverlay.classList.remove('hidden'); syncBodyScrollLock(); }
+        function closeDrawer() { el.drawerOverlay.classList.add('hidden'); syncBodyScrollLock(); }
+
+        function openOptionsModal(uid) {
+            const idx = state.routine.findIndex(r => r.uid === uid); if (idx < 0) return;
+            state.activeOptionsUid = uid;
+            const item = state.routine[idx]; const v = getVariant(item.exId, item.level);
+            el.optModalTitle.textContent = LIB_BY_ID[item.exId].name; el.optSvg.innerHTML = v.svg;
+            el.optVariantName.textContent = v.name; el.optVariantMeta.textContent = formatLevelBadge(v.level) + ' · ' + v.sets + ' x ' + v.sec + 's';
+            el.btnOptEasier.disabled = item.level <= -1; el.btnOptHarder.disabled = item.level >= 5;
+            el.btnOptUp.disabled = idx === 0; el.btnOptDown.disabled = idx === state.routine.length - 1;
+            el.btnOptJump.disabled = state.isRunning; el.btnOptJump.textContent = state.isRunning ? 'Pause Timer to Jump' : 'Jump to Exercise';
+            el.btnOptRemove.disabled = state.routine.length <= 1;
+            el.modalOptions.classList.remove('hidden'); syncBodyScrollLock();
+        }
+        function closeOptionsModal() { el.modalOptions.classList.add('hidden'); state.activeOptionsUid = null; syncBodyScrollLock(); }
+
+        function openLibraryModal(swapUid) {
+            state.swapTargetUid = swapUid || null;
+            el.libModalTitle.textContent = swapUid ? 'Swap Exercise' : 'Add Exercise';
+            renderLibraryModal(); el.modalLibrary.classList.remove('hidden'); syncBodyScrollLock();
+        }
+        function closeLibraryModal() { el.modalLibrary.classList.add('hidden'); state.swapTargetUid = null; syncBodyScrollLock(); }
+
+        function renderLibraryModal() {
+            const cats = ['All', 'Warm-Up', 'Balance', 'Strength', 'Core', 'Back'];
+            el.libCatTabs.innerHTML = '';
+            cats.forEach(cat => {
+                const b = document.createElement('button'); b.type = 'button';
+                b.className = 'cat-tab' + (state.libCategory === cat ? ' active' : ''); b.textContent = cat;
+                b.addEventListener('click', () => { state.libCategory = cat; renderLibraryModal(); });
+                el.libCatTabs.appendChild(b);
+            });
+            el.libList.innerHTML = '';
+            EXERCISE_LIBRARY.filter(ex => state.libCategory === 'All' || ex.category === state.libCategory).forEach(ex => {
+                const row = document.createElement('div'); row.className = 'lib-item';
+                row.innerHTML = '<div class="card-thumb">' + ex.svg + '</div><div class="card-body"><div class="card-name">' + escapeHtml(ex.name) + '</div><div class="card-meta"><span>' + ex.category + '</span> · <span>' + ex.sets + ' x ' + ex.baseSec + 's</span></div></div><button type="button" class="btn-sm emerald">' + (state.swapTargetUid ? 'Swap' : 'Add') + '</button>';
+                row.querySelector('button').addEventListener('click', () => {
+                    if (state.swapTargetUid) {
+                        const idx = state.routine.findIndex(r => r.uid === state.swapTargetUid);
+                        if (idx >= 0) {
+                            state.routine[idx].exId = ex.id; state.routine[idx].level = 0;
+                            if (idx === state.currentIndex && !state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
+                        }
+                        showToast('Swapped to ' + ex.name);
+                    } else {
+                        state.routine.push({ uid: ex.id + '_' + Date.now(), exId: ex.id, level: 0, completedSets: 0 });
+                        showToast('Added ' + ex.name);
+                    }
+                    state.routineUpdatedAt = Date.now();
+                    persistState(); renderAll(); closeLibraryModal(); scheduleAutoSync();
+                });
+                el.libList.appendChild(row);
+            });
+        }
+
+        function setStatsTab(tabName) {
+            state.statsTab = tabName;
+            el.statsTabs.forEach(t => t.classList.toggle('active', t.dataset.statsTab === tabName));
+            el.statsPaneOverview.classList.toggle('hidden', tabName !== 'overview');
+            el.statsPaneExercises.classList.toggle('hidden', tabName !== 'exercises');
+            el.statsPaneSessions.classList.toggle('hidden', tabName !== 'sessions');
+        }
+
+        function renderStatsModal() {
+            // Google status banner inside Stats modal
+            if (state.google.profile) {
+                const p = state.google.profile;
+                const syncLabel = state.google.isSyncing ? 'Syncing...' : 'Sync';
+                el.statsGoogleBanner.innerHTML =
+                    '<div class="account-card" style="margin-bottom:0;">' +
+                    (p.picture ? '<img class="account-avatar" referrerpolicy="no-referrer" src="' + escapeHtml(p.picture) + '" alt="">' : '<div class="account-avatar-placeholder">' + escapeHtml((p.name || 'G')[0].toUpperCase()) + '</div>') +
+                    '<div class="account-info"><div class="account-name">' + escapeHtml(p.name || p.email) + '</div><div class="account-email">' + escapeHtml(p.email || 'Google Drive Sync') + '</div></div>' +
+                    '<button id="btn-stats-sync" type="button" class="btn-sm sky" style="height:32px;padding:0 10px;">' + syncLabel + '</button>' +
+                    '</div>';
+                el.statsGoogleBanner.querySelector('#btn-stats-sync').addEventListener('click', () => syncWithGoogleDrive(true));
+            } else {
+                el.statsGoogleBanner.innerHTML =
+                    '<button id="btn-stats-google-connect" type="button" class="btn-google" style="height:38px;">' +
+                    '<svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>' +
+                    '<span>Connect Google to Sync Stats</span></button>';
+                el.statsGoogleBanner.querySelector('#btn-stats-google-connect').addEventListener('click', startGoogleSignIn);
+            }
+
+            setStatsTab(state.statsTab);
+
+            const keys = Object.keys(state.history).sort();
+            let totalSessions = 0, totalSec = 0, totalSets = 0;
+            keys.forEach(k => {
+                const e = state.history[k];
+                if (e && e.sets > 0) {
+                    totalSessions += (e.sessions || 1);
+                    totalSec += (e.activeSec || 0);
+                    totalSets += (e.sets || 0);
+                }
+            });
+            let streak = 0;
+            const d = new Date();
+            for (let i = 0; i < 365; i++) {
+                const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                if (state.history[key] && state.history[key].sets > 0) streak++;
+                else if (i > 0) break;
+                d.setDate(d.getDate() - 1);
+            }
+            el.kpiSessions.textContent = String(totalSessions);
+            el.kpiMinutes.textContent = String(Math.round(totalSec / 60));
+            el.kpiSets.textContent = String(totalSets);
+            el.kpiStreak.textContent = streak + 'd';
+
+            // 20-Week Heatmap
+            el.heatmapGrid.innerHTML = '';
+            const today = new Date();
+            const start = new Date(today);
+            start.setDate(today.getDate() - 139);
+            for (let i = 0; i < 140; i++) {
+                const cur = new Date(start);
+                cur.setDate(start.getDate() + i);
+                const key = cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0');
+                const sets = (state.history[key] && state.history[key].sets) || 0;
+                const cell = document.createElement('div');
+                cell.className = 'hm-cell' + (sets >= 20 ? ' hm-l4' : sets >= 12 ? ' hm-l3' : sets >= 5 ? ' hm-l2' : sets >= 1 ? ' hm-l1' : '');
+                cell.title = key + ': ' + sets + ' sets';
+                el.heatmapGrid.appendChild(cell);
+            }
+
+            // Volume Trend
+            const recentKeys = keys.slice(-10);
+            if (!recentKeys.length) {
+                el.trendChart.innerHTML = '<div style="font-size:12px;color:var(--text-dim);text-align:center;padding:18px 0;">Complete sets to see your progression chart.</div>';
+            } else {
+                const maxSets = Math.max(10, ...recentKeys.map(k => state.history[k].sets || 0));
+                const w = 320, h = 90, pad = 12, step = recentKeys.length > 1 ? (w - pad * 2) / (recentKeys.length - 1) : 0;
+                const pts = recentKeys.map((k, i) => (recentKeys.length > 1 ? pad + i * step : w / 2).toFixed(1) + ',' + (h - pad - ((state.history[k].sets || 0) / maxSets) * (h - pad * 2)).toFixed(1)).join(' ');
+                el.trendChart.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="90"><polyline fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>' +
+                    recentKeys.map((k, i) => '<circle cx="' + (recentKeys.length > 1 ? pad + i * step : w / 2).toFixed(1) + '" cy="' + (h - pad - ((state.history[k].sets || 0) / maxSets) * (h - pad * 2)).toFixed(1) + '" r="3.5" fill="#6ee7b7"/>').join('') + '</svg>';
+            }
+
+            // Per-Exercise Breakdown
+            el.exStatsList.innerHTML = '';
+            const exEntries = Object.keys(state.exerciseStats)
+                .filter(id => LIB_BY_ID[id] && state.exerciseStats[id].sets > 0)
+                .map(id => ({ id, base: LIB_BY_ID[id], stat: state.exerciseStats[id] }))
+                .sort((a, b) => b.stat.sets - a.stat.sets);
+
+            if (!exEntries.length) {
+                el.exStatsList.innerHTML = '<div class="history-row" style="color:var(--text-dim);justify-content:center;">Complete sets to track per-exercise stats.</div>';
+            } else {
+                const maxExSets = Math.max(1, ...exEntries.map(x => x.stat.sets));
+                exEntries.forEach(({ base, stat }) => {
+                    const pct = Math.max(8, Math.round((stat.sets / maxExSets) * 100));
+                    const card = document.createElement('div');
+                    card.className = 'ex-stat-card';
+                    card.innerHTML =
+                        '<div class="ex-stat-top">' +
+                            '<div class="card-thumb" style="width:48px;height:38px;">' + base.svg + '</div>' +
+                            '<div class="card-body">' +
+                                '<div class="card-name" style="font-size:14px;">' + escapeHtml(base.name) + '</div>' +
+                                '<div class="card-meta">' +
+                                    '<span class="card-lvl">Best ' + formatLevelBadge(stat.maxLevel) + '</span>' +
+                                    '<span>' + stat.sets + (stat.sets === 1 ? ' set · ' : ' sets · ') + formatDuration(stat.activeSec) + '</span>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="ex-stat-bar-bg"><div class="ex-stat-bar-fill" style="width:' + pct + '%;"></div></div>';
+                    el.exStatsList.appendChild(card);
+                });
+            }
+
+            // Session History
+            el.historyList.innerHTML = '';
+            const desc = keys.slice().reverse().slice(0, 14);
+            if (!desc.length) {
+                el.historyList.innerHTML = '<div class="history-row" style="color:var(--text-dim);justify-content:center;">No sessions logged yet.</div>';
+            } else {
+                desc.forEach(k => {
+                    const e = state.history[k];
+                    const avgL = e.avgLevelCount ? (e.avgLevelSum / e.avgLevelCount).toFixed(1) : '0.0';
+                    const exCount = e.exercises ? Object.keys(e.exercises).length : 0;
+                    const row = document.createElement('div');
+                    row.className = 'history-row';
+                    row.innerHTML = '<span style="font-weight:700;">' + k + '</span><span style="color:var(--text-muted);">' +
+                        e.sets + ' sets · ' + Math.max(1, Math.round((e.activeSec || 0) / 60)) + 'm' +
+                        (exCount ? ' · ' + exCount + ' ex' : '') + ' · Avg Lvl ' + avgL + '</span>';
+                    el.historyList.appendChild(row);
+                });
+            }
+        }
+
+        function openStatsModal() {
+            closeDrawer();
+            renderStatsModal();
+            el.modalStats.classList.remove('hidden');
+            syncBodyScrollLock();
+        }
+
+        function bindEvents() {
+            // Unlock audio on first user gesture anywhere
+            const firstGestureUnlock = () => { unlockAudioEngine(); };
+            document.addEventListener('pointerdown', firstGestureUnlock, { passive: true, once: true });
+
+            el.btnOpenDrawer.addEventListener('click', openDrawer);
+            el.btnCloseDrawer.addEventListener('click', closeDrawer);
+            el.drawerOverlay.addEventListener('click', e => { if (e.target === el.drawerOverlay) closeDrawer(); });
+            el.btnGuideToggle.addEventListener('click', () => { state.guideOpen = !state.guideOpen; persistState(); renderHeaderAndPhase(); });
+            el.btnTopStats.addEventListener('click', openStatsModal);
+            el.btnPlayPause.addEventListener('click', togglePlayPause);
+            el.btnPrev.addEventListener('click', stepBackPrev);
+            el.btnSkip.addEventListener('click', skipCurrentPhase);
+
+            el.btnGoogleSignin.addEventListener('click', startGoogleSignIn);
+            el.btnGoogleSync.addEventListener('click', () => syncWithGoogleDrive(true));
+            el.btnGoogleSignout.addEventListener('click', signOutGoogle);
+
+            el.btnMinus5.addEventListener('click', () => {
+                if (state.phase === 'COMPLETE' || state.phase === 'REST') return;
+                state.remainingMs = Math.max(1000, state.remainingMs - 5000);
+                if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
+                updateTimerRingAndDigits(); persistState();
+            });
+            el.btnPlus5.addEventListener('click', () => {
+                if (state.phase === 'COMPLETE' || state.phase === 'REST') return;
+                state.remainingMs += 5000; state.totalMs = Math.max(state.totalMs, state.remainingMs);
+                if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
+                updateTimerRingAndDigits(); persistState();
+            });
+            el.btnPlus15.addEventListener('click', () => {
+                if (state.phase !== 'REST') return;
+                state.remainingMs += 15000; state.totalMs = Math.max(state.totalMs, state.remainingMs);
+                if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
+                updateTimerRingAndDigits(); persistState();
+            });
+
+            el.restPills.forEach(b => b.addEventListener('click', () => {
+                state.restSec = Number(b.dataset.rest) || 30;
+                if (state.phase === 'REST' && !state.isRunning) { state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
+                persistState(); renderAll();
+            }));
+
+            el.btnSoundToggle.addEventListener('click', () => { unlockAudioEngine(); state.isMuted = !state.isMuted; persistState(); renderSoundUI(); });
+            el.volumeSlider.addEventListener('input', () => { state.volume = Math.max(0, Math.min(1, Number(el.volumeSlider.value) / 100)); renderSoundUI(); persistState(); });
+            el.btnTestBeep.addEventListener('click', () => { unlockAudioEngine(); playCue('go', true); showToast('Beep (' + Math.round(state.volume * 100) + '%)'); });
+            el.btnWarmup.addEventListener('click', startWarmUp);
+
+            el.btnOpenStats.addEventListener('click', openStatsModal);
+            el.btnCloseStats.addEventListener('click', () => { el.modalStats.classList.add('hidden'); syncBodyScrollLock(); });
+            el.modalStats.addEventListener('click', e => { if (e.target === el.modalStats) { el.modalStats.classList.add('hidden'); syncBodyScrollLock(); } });
+            el.statsTabs.forEach(t => t.addEventListener('click', () => setStatsTab(t.dataset.statsTab)));
+
+            el.btnExportJson.addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify({
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    history: state.history,
+                    exerciseStats: state.exerciseStats,
+                    routine: state.routine
+                }, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'handstand-backup.json'; a.click();
+                showToast('Backup Exported');
+            });
+            el.btnImportJson.addEventListener('click', () => el.inputImportFile.click());
+            el.inputImportFile.addEventListener('change', e => {
+                const f = e.target.files && e.target.files[0]; if (!f) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    try {
+                        const data = JSON.parse(String(reader.result));
+                        const merged = mergeCloudPayload({
+                            history: state.history, exerciseStats: state.exerciseStats,
+                            routine: state.routine, routineUpdatedAt: state.routineUpdatedAt
+                        }, data);
+                        state.history = merged.history;
+                        state.exerciseStats = merged.exerciseStats;
+                        rebuildExerciseStatsFromHistory();
+                        if (Array.isArray(data.routine) && data.routine.length) {
+                            state.routine = data.routine.filter(i => i && LIB_BY_ID[i.exId]);
+                            state.routineUpdatedAt = Date.now();
+                        }
+                        persistStats(); persistState(); renderAll(); scheduleAutoSync();
+                        showToast('Backup Imported');
+                    } catch (err) { showToast('Invalid JSON file'); }
+                };
+                reader.readAsText(f);
+            });
+
+            el.btnResetWorkout.addEventListener('click', () => { closeDrawer(); el.modalReset.classList.remove('hidden'); syncBodyScrollLock(); });
+            el.btnCancelReset.addEventListener('click', () => { el.modalReset.classList.add('hidden'); syncBodyScrollLock(); });
+            el.btnConfirmReset.addEventListener('click', () => { el.modalReset.classList.add('hidden'); syncBodyScrollLock(); resetWorkoutSession(); });
+
+            el.btnCloseOptions.addEventListener('click', closeOptionsModal);
+            el.modalOptions.addEventListener('click', e => { if (e.target === el.modalOptions) closeOptionsModal(); });
+            el.btnOptEasier.addEventListener('click', () => {
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid); if (i < 0) return;
+                state.routine[i].level = Math.max(-1, state.routine[i].level - 1);
+                if (i === state.currentIndex && !state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
+                state.routineUpdatedAt = Date.now(); persistState(); renderAll(); openOptionsModal(state.activeOptionsUid); scheduleAutoSync();
+            });
+            el.btnOptHarder.addEventListener('click', () => {
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid); if (i < 0) return;
+                state.routine[i].level = Math.min(5, state.routine[i].level + 1);
+                if (i === state.currentIndex && !state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
+                state.routineUpdatedAt = Date.now(); persistState(); renderAll(); openOptionsModal(state.activeOptionsUid); scheduleAutoSync();
+            });
+            el.btnOptSwap.addEventListener('click', () => { const u = state.activeOptionsUid; closeOptionsModal(); openLibraryModal(u); });
+            el.btnOptUp.addEventListener('click', () => {
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid);
+                if (i > 0) { reorderRoutineArray(i, i - 1); state.routineUpdatedAt = Date.now(); persistState(); renderAll(); openOptionsModal(state.activeOptionsUid); scheduleAutoSync(); }
+            });
+            el.btnOptDown.addEventListener('click', () => {
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid);
+                if (i >= 0 && i < state.routine.length - 1) { reorderRoutineArray(i, i + 1); state.routineUpdatedAt = Date.now(); persistState(); renderAll(); openOptionsModal(state.activeOptionsUid); scheduleAutoSync(); }
+            });
+            el.btnOptJump.addEventListener('click', () => {
+                if (state.isRunning) return;
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid); if (i < 0) return;
+                state.currentIndex = i; const item = state.routine[i]; const v = getVariant(item.exId, item.level);
+                state.currentSet = Math.min(v.sets, item.completedSets + 1); loadWorkPhase(false);
+                persistState(); renderAll(); closeOptionsModal(); showToast('Jumped to ' + v.name);
+            });
+            el.btnOptRemove.addEventListener('click', () => {
+                if (state.routine.length <= 1) return;
+                const i = state.routine.findIndex(r => r.uid === state.activeOptionsUid); if (i < 0) return;
+                state.routine.splice(i, 1);
+                if (state.currentIndex >= state.routine.length) state.currentIndex = state.routine.length - 1;
+                if (!state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
+                state.routineUpdatedAt = Date.now(); persistState(); renderAll(); closeOptionsModal(); scheduleAutoSync(); showToast('Exercise Removed');
+            });
+
+            el.btnOpenLibrary.addEventListener('click', () => openLibraryModal(null));
+            el.btnCloseLibrary.addEventListener('click', closeLibraryModal);
+            el.modalLibrary.addEventListener('click', e => { if (e.target === el.modalLibrary) closeLibraryModal(); });
+
+            const onResume = () => {
+                if (document.visibilityState === 'visible') {
+                    catchUpFromWallClock(false);
+                    if (state.isRunning) { startRafLoop(); requestWakeLock(); }
+                }
+            };
+            document.addEventListener('visibilitychange', onResume);
+            window.addEventListener('focus', onResume);
+            window.addEventListener('pageshow', onResume);
+            window.addEventListener('pagehide', persistState);
+            window.addEventListener('beforeunload', persistState);
+        }
+
+        function registerServiceWorker() {
+            if (isNativeIOS()) return;
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            }
+        }
+
+        function boot() {
+            cacheDom();
+            hydrateState();
+            bindEvents();
+            renderAll();
+            configureAudioSession();
+            registerServiceWorker();
+            if (state.isRunning) { startTicker(); requestWakeLock(); }
+            if (isNativeIOS()) {
+                postNative({ type: 'ready' });
+            } else if (state.google.accessToken) {
+                syncWithGoogleDrive(false);
+            }
+        }
+
+        // Export small hook for automated testing
+        window.__HS_DEBUG__ = {
+            state, getVariant, getNextWorkTarget, catchUpFromWallClock, mergeCloudPayload, advancePhase, logCompletedSet
+        };
+
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+        else boot();
+    })();
+    </script>
+</body>
+</html>

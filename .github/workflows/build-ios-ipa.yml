@@ -1,0 +1,79 @@
+name: Build Unsigned iOS IPA (LiveContainer)
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync latest web bundle into iOS resources
+        run: |
+          mkdir -p ios/HandstandTimer/Web
+          cp index.html ios/HandstandTimer/Web/index.html
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app (arm64 Release)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project HandstandTimer.xcodeproj \
+            -scheme HandstandTimer \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package HandstandTimer.ipa for LiveContainer
+        run: |
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -name "HandstandTimer.app" -maxdepth 2 | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: HandstandTimer.app not found"
+            exit 1
+          fi
+          echo "Found app at: $APP_PATH"
+          mkdir -p dist/Payload
+          cp -R "$APP_PATH" dist/Payload/
+          # Remove any stale signature metadata so LiveContainer can sign/run cleanly
+          rm -rf dist/Payload/HandstandTimer.app/_CodeSignature
+          cd dist
+          zip -r -9 ../HandstandTimer.ipa Payload
+          cd ..
+          ls -lh HandstandTimer.ipa
+
+      - name: Upload IPA workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HandstandTimer-iOS-IPA
+          path: HandstandTimer.ipa
+
+      - name: Publish IPA to GitHub Release (latest-ipa)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest-ipa >/dev/null 2>&1; then
+            gh release upload latest-ipa HandstandTimer.ipa --clobber
+          else
+            gh release create latest-ipa HandstandTimer.ipa \
+              --title "Handstand Timer iOS (LiveContainer IPA)" \
+              --notes "Unsigned arm64 iOS IPA for LiveContainer. Includes native AVAudioSession (.playback + .mixWithOthers) audio over music, native screen always-on (isIdleTimerDisabled), haptics, and Google Drive AppData stats sync."
+          fi

@@ -1,0 +1,41 @@
+name: HandstandTimer
+options:
+  bundleIdPrefix: com.vlmelnik
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_BITCODE: "NO"
+targets:
+  HandstandTimer:
+    type: application
+    platform: iOS
+    sources:
+      - path: HandstandTimer
+        excludes:
+          - "**/*.md"
+          - "Web/**"
+          - "Web"
+          - "Info.plist"
+    resources:
+      - path: HandstandTimer/Web
+        buildPhase: resources
+        type: folder
+    info:
+      path: HandstandTimer/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vlmelnik.handstandtimer
+        PRODUCT_NAME: HandstandTimer
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: HandstandTimer/Info.plist
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
