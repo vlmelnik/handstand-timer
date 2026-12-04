@@ -38,6 +38,7 @@
 
             --phase-color: var(--emerald);
             --phase-glow: var(--emerald-glow);
+            --phase-tint: rgba(16, 185, 129, 0.06);
             --radius-md: 14px;
         }
 
@@ -78,23 +79,24 @@
         }
 
         body.is-paused #ambient-bg { opacity: 0.55; }
-        body[data-phase="WORK"] { --phase-color: var(--emerald); --phase-glow: var(--emerald-glow); }
-        body[data-phase="REST"] { --phase-color: var(--sky); --phase-glow: var(--sky-glow); }
-        body[data-phase="WARMUP"] { --phase-color: var(--purple); --phase-glow: var(--purple-glow); }
-        body[data-phase="COMPLETE"] { --phase-color: var(--amber); --phase-glow: rgba(251, 191, 36, 0.24); }
+        body[data-phase="WORK"] { --phase-color: var(--emerald); --phase-glow: var(--emerald-glow); --phase-tint: rgba(16, 185, 129, 0.065); }
+        body[data-phase="REST"] { --phase-color: var(--sky); --phase-glow: var(--sky-glow); --phase-tint: rgba(56, 189, 248, 0.065); }
+        body[data-phase="WARMUP"] { --phase-color: var(--purple); --phase-glow: var(--purple-glow); --phase-tint: rgba(192, 132, 252, 0.065); }
+        body[data-phase="COMPLETE"] { --phase-color: var(--amber); --phase-glow: rgba(251, 191, 36, 0.24); --phase-tint: rgba(251, 191, 36, 0.065); }
 
         .app-shell { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; }
 
         .hero-screen {
-            min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between;
-            padding: max(12px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+            height: 100dvh; min-height: 620px; display: flex; flex-direction: column; justify-content: space-between;
+            gap: 10px;
+            padding: max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
         }
 
-        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 10; }
+        .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 10; flex-shrink: 0; }
         .top-bar-left, .top-bar-right { display: flex; align-items: center; gap: 8px; }
 
         .pill-btn {
-            display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+            display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
             border-radius: 999px; background: rgba(24, 24, 29, 0.82); border: 1px solid var(--border-strong);
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             font-size: 13px; font-weight: 600; color: var(--text);
@@ -123,13 +125,41 @@
         .status-chip.muted { color: var(--rose); border-color: rgba(251, 113, 133, 0.35); }
         .status-chip.syncing { color: var(--sky-bright); border-color: rgba(56, 189, 248, 0.35); }
 
-        .timer-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 8px 0; }
+        /* Option B: Full-Height Stadium Perimeter Timer */
+        .timer-stage {
+            flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center;
+            justify-content: space-between; gap: 12px; width: 100%;
+        }
+
+        .stadium-wrap {
+            position: relative; flex: 1; min-height: 310px; width: 100%; max-width: 460px;
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+        }
+
+        .stadium-svg {
+            position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+            overflow: visible;
+        }
+        .stadium-fill { fill: var(--phase-tint); transition: fill 0.4s ease; }
+        .stadium-track { fill: none; stroke: rgba(255, 255, 255, 0.085); stroke-width: 7.5; }
+        .stadium-progress {
+            fill: none; stroke: var(--phase-color); stroke-width: 8; stroke-linecap: round;
+            filter: drop-shadow(0 0 12px var(--phase-glow));
+            transition: stroke 0.3s ease;
+        }
+
+        .stadium-inner {
+            position: relative; z-index: 5; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            padding: 26px 22px 22px;
+        }
+
         .phase-meta { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; max-width: 100%; }
         .phase-badges { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
 
         .phase-badge {
             display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px;
-            font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
             background: rgba(255, 255, 255, 0.06); border: 1px solid var(--phase-color); color: var(--phase-color);
         }
         .paused-badge {
@@ -139,59 +169,70 @@
         }
         body.is-paused .paused-badge { display: inline-flex; }
 
-        .exercise-title { margin: 0; font-size: clamp(1.25rem, 4.8vw, 1.85rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+        .exercise-title { margin: 0; font-size: clamp(1.3rem, 5.2vw, 1.9rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.12; }
         .exercise-sub { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
-        .lvl-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: var(--text); }
+        .lvl-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255, 255, 255, 0.09); color: var(--text); }
 
         .guide-card {
-            width: 100%; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
-            border-radius: var(--radius-md); background: rgba(24, 24, 29, 0.86); border: 1px solid var(--border-strong);
+            width: 100%; max-width: 380px; display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+            border-radius: 14px; background: rgba(16, 16, 22, 0.88); border: 1px solid var(--border-strong);
+            margin-top: 4px;
         }
         .guide-svg-wrap {
-            width: 68px; height: 52px; flex-shrink: 0; border-radius: 10px; background: rgba(9, 9, 11, 0.75);
-            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 4px;
+            width: 58px; height: 44px; flex-shrink: 0; border-radius: 9px; background: rgba(9, 9, 11, 0.78);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 3px;
         }
-        .guide-text { flex: 1; min-width: 0; }
-        .guide-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-color); margin-bottom: 2px; }
-        .guide-cue { font-size: 13px; line-height: 1.35; color: var(--text); margin: 0; }
+        .guide-text { flex: 1; min-width: 0; text-align: left; }
+        .guide-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-color); margin-bottom: 2px; }
+        .guide-cue { font-size: 12px; line-height: 1.3; color: var(--text); margin: 0; }
 
-        .ring-container {
-            position: relative; width: min(82vw, 370px); height: min(82vw, 370px);
-            display: flex; align-items: center; justify-content: center; transition: width 0.25s ease, height 0.25s ease;
+        .timer-readout {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            pointer-events: none; padding: 8px 0;
         }
-        body.guide-open .ring-container { width: min(70vw, 300px); height: min(70vw, 300px); }
-        .timer-svg { width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 0 24px var(--phase-glow)); pointer-events: none; }
-        .ring-track { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 10; }
-        .ring-progress { fill: none; stroke: var(--phase-color); stroke-width: 10; stroke-linecap: round; transition: stroke 0.3s ease; }
-        .timer-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
         .time-digits {
-            font-size: clamp(5.5rem, 22vw, 10rem); font-weight: 900; line-height: 0.95; letter-spacing: -0.04em;
-            font-variant-numeric: tabular-nums; color: var(--text); text-shadow: 0 4px 30px rgba(0, 0, 0, 0.45);
+            font-size: clamp(7.2rem, 37vw, 13.5rem); font-weight: 900; line-height: 0.82; letter-spacing: -0.055em;
+            transform: scaleY(1.22); transform-origin: center;
+            font-variant-numeric: tabular-nums; color: var(--text);
+            text-shadow: 0 10px 42px rgba(0, 0, 0, 0.55), 0 0 40px var(--phase-glow);
+            transition: font-size 0.2s ease;
         }
-        body.guide-open .time-digits { font-size: clamp(4.5rem, 18vw, 7.5rem); }
-        .time-unit { margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-muted); }
+        body.guide-open .time-digits { font-size: clamp(5.6rem, 28vw, 10rem); transform: scaleY(1.16); }
+        .time-unit { margin-top: 22px; font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-muted); }
+        body.guide-open .time-unit { margin-top: 14px; }
 
-        .adjust-row { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; }
+        .stadium-footer {
+            display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%;
+        }
+        .adjust-row { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; }
         .adj-btn {
-            height: 34px; padding: 0 14px; border-radius: 999px; background: rgba(24, 24, 29, 0.85);
+            height: 34px; padding: 0 16px; border-radius: 999px; background: rgba(24, 24, 29, 0.86);
             border: 1px solid var(--border-strong); font-size: 13px; font-weight: 700; color: var(--text);
         }
         .adj-btn:active { transform: scale(0.94); }
         .adj-btn.rest-plus { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); color: var(--sky-bright); }
 
-        .transport-bar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 24px; padding-top: 4px; }
+        .set-progress-bars { display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .set-bar {
+            width: 34px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.15);
+            transition: background 0.25s ease, box-shadow 0.25s ease;
+        }
+        .set-bar.done { background: var(--phase-color); box-shadow: 0 0 10px var(--phase-glow); }
+        .set-bar.active { background: rgba(255, 255, 255, 0.5); }
+
+        .transport-bar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 26px; flex-shrink: 0; }
         .transport-side {
-            width: 58px; height: 58px; border-radius: 50%; background: rgba(24, 24, 29, 0.88);
+            width: 56px; height: 56px; border-radius: 50%; background: rgba(24, 24, 29, 0.88);
             border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; color: var(--text);
         }
         .transport-side:active { transform: scale(0.92); }
         .transport-play {
-            width: 84px; height: 84px; border-radius: 50%; background: var(--phase-color); color: #09090b;
-            display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 34px var(--phase-glow);
+            width: 78px; height: 78px; border-radius: 50%; background: var(--phase-color); color: #09090b;
+            display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px var(--phase-glow);
             transition: transform 0.12s ease, background 0.3s ease;
         }
         .transport-play:active { transform: scale(0.93); }
-        .scroll-hint { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); padding-top: 6px; }
+        .scroll-hint { text-align: center; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); flex-shrink: 0; }
 
         .queue-section { padding: 12px 16px max(40px, env(safe-area-inset-bottom)); }
         .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -444,41 +485,47 @@
             </header>
 
             <div class="timer-stage">
-                <div class="phase-meta">
-                    <div class="phase-badges">
-                        <span id="phase-badge" class="phase-badge">WORK</span>
-                        <span class="paused-badge">PAUSED</span>
-                    </div>
-                    <h1 id="current-ex-name" class="exercise-title">Plank Rotations</h1>
-                    <div class="exercise-sub">
-                        <span id="current-ex-lvl" class="lvl-pill">Lvl 0</span>
-                        <span id="current-set-text">Set 1 / 3</span>
-                    </div>
-                </div>
-
-                <div id="guide-card" class="guide-card hidden">
-                    <div id="guide-svg" class="guide-svg-wrap"></div>
-                    <div class="guide-text">
-                        <div class="guide-label">Form Cue</div>
-                        <p id="guide-cue" class="guide-cue"></p>
-                    </div>
-                </div>
-
-                <div class="ring-container">
-                    <svg class="timer-svg" viewBox="0 0 260 260" aria-hidden="true">
-                        <circle class="ring-track" cx="130" cy="130" r="118"></circle>
-                        <circle id="ring-progress" class="ring-progress" cx="130" cy="130" r="118"></circle>
+                <div id="stadium-wrap" class="stadium-wrap">
+                    <svg id="stadium-svg" class="stadium-svg" aria-hidden="true">
+                        <path id="stadium-fill" class="stadium-fill"></path>
+                        <path id="stadium-track" class="stadium-track"></path>
+                        <path id="ring-progress" class="stadium-progress"></path>
                     </svg>
-                    <div class="timer-readout">
-                        <div id="time-digits" class="time-digits">30</div>
-                        <div id="time-unit" class="time-unit">SECONDS</div>
-                    </div>
-                </div>
 
-                <div class="adjust-row">
-                    <button id="btn-minus-5" type="button" class="adj-btn">-5s</button>
-                    <button id="btn-plus-5" type="button" class="adj-btn">+5s</button>
-                    <button id="btn-plus-15" type="button" class="adj-btn rest-plus hidden">+15s</button>
+                    <div class="stadium-inner">
+                        <div class="phase-meta">
+                            <div class="phase-badges">
+                                <span id="phase-badge" class="phase-badge">WORK</span>
+                                <span class="paused-badge">PAUSED</span>
+                            </div>
+                            <h1 id="current-ex-name" class="exercise-title">Plank Rotations</h1>
+                            <div class="exercise-sub">
+                                <span id="current-ex-lvl" class="lvl-pill">Lvl 0</span>
+                                <span id="current-set-text">Set 1 / 3</span>
+                            </div>
+                            <div id="guide-card" class="guide-card hidden">
+                                <div id="guide-svg" class="guide-svg-wrap"></div>
+                                <div class="guide-text">
+                                    <div class="guide-label">Form Cue</div>
+                                    <p id="guide-cue" class="guide-cue"></p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="timer-readout">
+                            <div id="time-digits" class="time-digits">30</div>
+                            <div id="time-unit" class="time-unit">SECONDS</div>
+                        </div>
+
+                        <div class="stadium-footer">
+                            <div class="adjust-row">
+                                <button id="btn-minus-5" type="button" class="adj-btn">-5s</button>
+                                <button id="btn-plus-5" type="button" class="adj-btn">+5s</button>
+                                <button id="btn-plus-15" type="button" class="adj-btn rest-plus hidden">+15s</button>
+                            </div>
+                            <div id="set-progress-bars" class="set-progress-bars" aria-label="Set progress"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="transport-bar">
@@ -486,8 +533,8 @@
                         <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
                     </button>
                     <button id="btn-play-pause" type="button" class="transport-play" aria-label="Play or Pause">
-                        <svg id="icon-play" width="34" height="34" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                        <svg id="icon-pause" class="hidden" width="34" height="34" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                        <svg id="icon-play" width="32" height="32" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="icon-pause" class="hidden" width="32" height="32" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
                     </button>
                     <button id="btn-skip" type="button" class="transport-side" aria-label="Skip phase">
                         <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
@@ -1307,10 +1354,47 @@
         };
 
         // =========================================================================
-        // Smooth 60/120 FPS rAF + 250ms wall-clock ticker
+        // Smooth 60/120 FPS rAF + 250ms wall-clock ticker + Stadium Perimeter SVG
         // =========================================================================
         let tickInterval = null, rafId = null;
-        const RING_CIRCUMFERENCE = 2 * Math.PI * 118;
+        let stadiumPerimeter = 1200;
+
+        function buildStadiumPath(w, h, pad, r) {
+            const x0 = pad, y0 = pad;
+            const x1 = Math.max(pad + 20, w - pad);
+            const y1 = Math.max(pad + 20, h - pad);
+            const cr = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
+            const mx = (x0 + x1) / 2;
+            return 'M ' + mx.toFixed(1) + ' ' + y0.toFixed(1) +
+                ' L ' + (x1 - cr).toFixed(1) + ' ' + y0.toFixed(1) +
+                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + x1.toFixed(1) + ' ' + (y0 + cr).toFixed(1) +
+                ' L ' + x1.toFixed(1) + ' ' + (y1 - cr).toFixed(1) +
+                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + (x1 - cr).toFixed(1) + ' ' + y1.toFixed(1) +
+                ' L ' + (x0 + cr).toFixed(1) + ' ' + y1.toFixed(1) +
+                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + x0.toFixed(1) + ' ' + (y1 - cr).toFixed(1) +
+                ' L ' + x0.toFixed(1) + ' ' + (y0 + cr).toFixed(1) +
+                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + (x0 + cr).toFixed(1) + ' ' + y0.toFixed(1) +
+                ' Z';
+        }
+
+        function updateStadiumGeometry() {
+            if (!el.stadiumWrap || !el.stadiumSvg) return;
+            const rect = el.stadiumWrap.getBoundingClientRect();
+            const w = Math.max(220, Math.round(rect.width));
+            const h = Math.max(280, Math.round(rect.height));
+            const radius = Math.min(58, Math.round(Math.min(w, h) * 0.165));
+            const d = buildStadiumPath(w, h, 5, radius);
+            el.stadiumSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+            el.stadiumFill.setAttribute('d', d);
+            el.stadiumTrack.setAttribute('d', d);
+            el.ringProgress.setAttribute('d', d);
+            try {
+                const len = el.ringProgress.getTotalLength();
+                if (len && isFinite(len)) stadiumPerimeter = len;
+            } catch (e) {}
+            el.ringProgress.style.strokeDasharray = String(stadiumPerimeter);
+            updateTimerRingAndDigits();
+        }
 
         function startRafLoop() {
             stopRafLoop();
@@ -1320,7 +1404,7 @@
                 const exactRemMs = Math.max(0, state.phaseEndTimestamp - Date.now());
                 state.remainingMs = exactRemMs;
                 const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, exactRemMs / state.totalMs)) : 0;
-                el.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+                el.ringProgress.style.strokeDashoffset = String(stadiumPerimeter * (1 - ratio));
 
                 const sec = Math.max(0, Math.ceil(exactRemMs / 1000));
                 if (sec !== state.lastRenderedSec) {
@@ -1603,7 +1687,9 @@
                 acctAvatar: $('acct-avatar'), acctAvatarFallback: $('acct-avatar-fallback'), acctName: $('acct-name'), acctEmail: $('acct-email'), acctLastSync: $('acct-last-sync'),
                 phaseBadge: $('phase-badge'), currentExName: $('current-ex-name'), currentExLvl: $('current-ex-lvl'), currentSetText: $('current-set-text'),
                 guideCard: $('guide-card'), guideSvg: $('guide-svg'), guideCue: $('guide-cue'),
+                stadiumWrap: $('stadium-wrap'), stadiumSvg: $('stadium-svg'), stadiumFill: $('stadium-fill'), stadiumTrack: $('stadium-track'),
                 ringProgress: $('ring-progress'), timeDigits: $('time-digits'), timeUnit: $('time-unit'),
+                setProgressBars: $('set-progress-bars'),
                 btnMinus5: $('btn-minus-5'), btnPlus5: $('btn-plus-5'), btnPlus15: $('btn-plus-15'),
                 btnPrev: $('btn-prev'), btnPlayPause: $('btn-play-pause'), iconPlay: $('icon-play'), iconPause: $('icon-pause'), btnSkip: $('btn-skip'),
                 routineList: $('routine-list'), routineProgressText: $('routine-progress-text'), btnOpenLibrary: $('btn-open-library'),
@@ -1624,7 +1710,11 @@
                 heatmapGrid: $('heatmap-grid'), trendChart: $('trend-chart'), exStatsList: $('ex-stats-list'), historyList: $('history-list'),
                 modalReset: $('modal-reset'), btnCancelReset: $('btn-cancel-reset'), btnConfirmReset: $('btn-confirm-reset'), toast: $('toast')
             };
-            el.ringProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+            updateStadiumGeometry();
+            if (typeof ResizeObserver !== 'undefined' && el.stadiumWrap) {
+                new ResizeObserver(() => updateStadiumGeometry()).observe(el.stadiumWrap);
+            }
+            window.addEventListener('resize', updateStadiumGeometry);
         }
 
         function syncBodyScrollLock() {
@@ -1646,7 +1736,7 @@
             el.timeDigits.textContent = String(sec);
             el.timeUnit.textContent = state.phase === 'COMPLETE' ? 'DONE' : (sec === 1 ? 'SECOND' : 'SECONDS');
             const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, state.remainingMs / state.totalMs)) : 0;
-            el.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratio));
+            el.ringProgress.style.strokeDashoffset = String(stadiumPerimeter * (1 - ratio));
         }
 
         function renderHeaderAndPhase() {
@@ -1698,6 +1788,24 @@
             el.btnMinus5.classList.toggle('hidden', isRest || state.phase === 'COMPLETE');
             el.btnPlus5.classList.toggle('hidden', isRest || state.phase === 'COMPLETE');
             el.btnPlus15.classList.toggle('hidden', !isRest);
+
+            // Render horizontal set progress bars inside the Stadium footer
+            if (el.setProgressBars) {
+                if (state.phase === 'WARMUP' || state.phase === 'COMPLETE') {
+                    el.setProgressBars.innerHTML = '';
+                } else {
+                    const target = isRest ? getNextWorkTarget() : null;
+                    const activeItem = target ? target.item : getCurrentItem();
+                    const totalSets = activeItem ? getVariant(activeItem.exId, activeItem.level).sets : 3;
+                    const doneSets = activeItem ? activeItem.completedSets : 0;
+                    let bars = '';
+                    for (let i = 0; i < totalSets; i++) {
+                        const cls = i < doneSets ? ' done' : (i === doneSets && !isRest ? ' active' : '');
+                        bars += '<span class="set-bar' + cls + '"></span>';
+                    }
+                    el.setProgressBars.innerHTML = bars;
+                }
+            }
         }
 
         function renderSoundUI() {
