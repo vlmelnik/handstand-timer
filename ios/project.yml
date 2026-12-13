@@ -28,8 +28,6 @@ targets:
       - path: HandstandTimer/Web
         type: folder
         buildPhase: resources
-    info:
-      path: HandstandTimer/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vlmelnik.handstandtimer

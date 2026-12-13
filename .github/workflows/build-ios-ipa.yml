@@ -56,6 +56,11 @@ jobs:
             ls -la "$APP_PATH"
             exit 1
           fi
+          plutil -p "$APP_PATH/Info.plist"
+          if ! /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes:0" "$APP_PATH/Info.plist" | grep -q "audio"; then
+            echo "ERROR: UIBackgroundModes=audio missing in compiled Info.plist!"
+            exit 1
+          fi
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
           # Remove any stale signature metadata so LiveContainer can sign/run cleanly
