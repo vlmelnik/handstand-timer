@@ -3,20 +3,26 @@ import UIKit
 
 /// Plays crisp, loud timer cues mixed over background music (Spotify, Apple Music, etc.)
 /// without pausing or ducking other audio sources, even when the iPhone silent switch is on.
+/// Also maintains an inaudible zero-amplitude keep-alive loop while a workout timer is actively
+/// running so iOS keeps the app alive in the background to fire 3-2-1 countdown & phase cues.
 final class AudioCueEngine {
     static let shared = AudioCueEngine()
 
     private let engine = AVAudioEngine()
-    private let player = AVAudioPlayerNode()
+    private let cuePlayer = AVAudioPlayerNode()
+    private let keepAlivePlayer = AVAudioPlayerNode()
     private let sampleRate: Double = 44100.0
     private let audioFormat: AVAudioFormat
     private var buffers: [String: AVAudioPCMBuffer] = [:]
+    private var silentBuffer: AVAudioPCMBuffer?
     private let queue = DispatchQueue(label: "com.vlmelnik.handstandtimer.audio")
     private var isConfigured = false
+    private var keepAliveActive = false
 
     private init() {
         self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
         buildCueBuffers()
+        buildSilentBuffer()
         setupNotifications()
     }
 
@@ -63,8 +69,10 @@ final class AudioCueEngine {
         }
 
         if !isConfigured {
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: audioFormat)
+            engine.attach(cuePlayer)
+            engine.attach(keepAlivePlayer)
+            engine.connect(cuePlayer, to: engine.mainMixerNode, format: audioFormat)
+            engine.connect(keepAlivePlayer, to: engine.mainMixerNode, format: audioFormat)
             isConfigured = true
         }
         if !engine.isRunning {
@@ -86,6 +94,45 @@ final class AudioCueEngine {
                 engine.prepare()
                 try engine.start()
             } catch {}
+        }
+        if keepAliveActive && !keepAlivePlayer.isPlaying {
+            startKeepAliveLoopLocked()
+        }
+    }
+
+    private func buildSilentBuffer() {
+        // 1 second of pure zero-amplitude silence for background keep-alive
+        let frames = AVAudioFrameCount(sampleRate)
+        guard let buf = AVAudioPCMBuffer(pcmFormat: audioFormat, frameCapacity: frames),
+              let channel = buf.floatChannelData?[0] else { return }
+        buf.frameLength = frames
+        for i in 0..<Int(frames) { channel[i] = 0.0 }
+        silentBuffer = buf
+    }
+
+    private func startKeepAliveLoopLocked() {
+        guard let buf = silentBuffer else { return }
+        keepAlivePlayer.volume = 0.0
+        if !keepAlivePlayer.isPlaying {
+            keepAlivePlayer.scheduleBuffer(buf, at: nil, options: .loops, completionHandler: nil)
+            keepAlivePlayer.play()
+        }
+    }
+
+    /// Starts or stops the silent keep-alive audio stream so iOS keeps the process running
+    /// in the background ONLY while a workout timer is actively counting down.
+    func setBackgroundKeepAlive(_ enabled: Bool) {
+        queue.async { [weak self] in
+            guard let self = self else { return }
+            self.keepAliveActive = enabled
+            if enabled {
+                self.configureSessionAndEngine()
+                self.startKeepAliveLoopLocked()
+            } else {
+                if self.keepAlivePlayer.isPlaying {
+                    self.keepAlivePlayer.stop()
+                }
+            }
         }
     }
 
@@ -164,23 +211,26 @@ final class AudioCueEngine {
         return buffer
     }
 
-    func play(cue: String, volume: Float) {
-        triggerHaptic(for: cue)
+    func play(cue: String, volume: Float, haptic: Bool = true) {
+        if haptic {
+            triggerHaptic(for: cue)
+        }
         queue.async { [weak self] in
             guard let self = self else { return }
             self.configureSessionAndEngine()
             guard let buf = self.buffers[cue] ?? self.buffers["beepWork"] else { return }
-            self.player.volume = max(0.05, min(1.0, volume))
-            if self.player.isPlaying {
-                self.player.stop()
+            self.cuePlayer.volume = max(0.05, min(1.0, volume))
+            if self.cuePlayer.isPlaying {
+                self.cuePlayer.stop()
             }
-            self.player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
-            self.player.play()
+            self.cuePlayer.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
+            self.cuePlayer.play()
         }
     }
 
     private func triggerHaptic(for cue: String) {
         DispatchQueue.main.async {
+            guard UIApplication.shared.applicationState == .active else { return }
             switch cue {
             case "complete":
                 let gen = UINotificationFeedbackGenerator()

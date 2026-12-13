@@ -381,6 +381,61 @@
             padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 90;
             box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); white-space: nowrap; pointer-events: none;
         }
+
+        .pill-btn.spotify-pill { padding: 0 10px; color: #1ed760; border-color: rgba(30, 215, 96, 0.32); }
+        .pill-btn.spotify-pill.connected { background: rgba(30, 215, 96, 0.14); border-color: rgba(30, 215, 96, 0.55); }
+
+        .spotify-mini-bar {
+            width: 100%; max-width: 460px; margin: 0 auto;
+            display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+            border-radius: 14px; background: rgba(20, 22, 24, 0.88);
+            border: 1px solid rgba(30, 215, 96, 0.28);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            flex-shrink: 0;
+        }
+        .spotify-mini-art { width: 32px; height: 32px; border-radius: 7px; object-fit: cover; background: #1c1c22; flex-shrink: 0; }
+        .spotify-mini-meta { flex: 1; min-width: 0; }
+        .spotify-mini-track { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+        .spotify-mini-artist { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .spotify-mini-ctrls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+        .sp-ctrl-btn {
+            width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.08);
+            display: flex; align-items: center; justify-content: center; color: var(--text); font-size: 12px;
+        }
+        .sp-ctrl-btn.play { background: #1ed760; color: #09090b; font-weight: 900; }
+        .sp-ctrl-btn:active { transform: scale(0.92); }
+
+        .btn-spotify {
+            width: 100%; height: 42px; border-radius: 10px; background: #1ed760; color: #09090b;
+            font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-spotify:active { transform: scale(0.98); }
+
+        .text-input {
+            width: 100%; height: 40px; padding: 0 12px; border-radius: 10px;
+            background: var(--surface-2); border: 1px solid var(--border-strong);
+            color: var(--text); font-family: inherit; font-size: 13px; outline: none;
+            user-select: text; -webkit-user-select: text;
+        }
+        .text-input:focus { border-color: var(--emerald); }
+
+        .spotify-embed-wrap {
+            margin-top: 10px; border-radius: 14px; overflow: hidden;
+            background: #121216; border: 1px solid var(--border);
+        }
+        .spotify-embed-wrap iframe { display: block; width: 100%; height: 152px; border: 0; }
+
+        .preset-row {
+            display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 2px;
+        }
+        .preset-pill {
+            padding: 6px 12px; border-radius: 999px; background: var(--surface);
+            border: 1px solid var(--border-strong); font-size: 12px; font-weight: 700;
+            color: var(--text-muted); white-space: nowrap;
+        }
+        .preset-pill.active {
+            background: rgba(52, 211, 153, 0.16); border-color: var(--emerald); color: var(--emerald-bright);
+        }
     </style>
 </head>
 <body data-phase="WORK" class="is-paused">
@@ -480,9 +535,23 @@
                 <div class="top-bar-right">
                     <span id="pill-sync" class="status-chip syncing hidden">SYNCING</span>
                     <span id="pill-mute" class="status-chip muted hidden">MUTED</span>
+                    <button id="btn-open-spotify" type="button" class="pill-btn spotify-pill" aria-label="Spotify Player">♫</button>
                     <button id="btn-top-stats" type="button" class="pill-btn">Stats</button>
                 </div>
             </header>
+
+            <div id="spotify-mini-bar" class="spotify-mini-bar hidden">
+                <img id="sp-mini-art" class="spotify-mini-art" alt="">
+                <div class="spotify-mini-meta" id="sp-mini-open">
+                    <div id="sp-mini-track" class="spotify-mini-track">Not playing</div>
+                    <div id="sp-mini-artist" class="spotify-mini-artist">Spotify</div>
+                </div>
+                <div class="spotify-mini-ctrls">
+                    <button id="btn-sp-mini-prev" type="button" class="sp-ctrl-btn" aria-label="Previous track">⏮</button>
+                    <button id="btn-sp-mini-play" type="button" class="sp-ctrl-btn play" aria-label="Play or Pause Spotify">▶</button>
+                    <button id="btn-sp-mini-next" type="button" class="sp-ctrl-btn" aria-label="Next track">⏭</button>
+                </div>
+            </div>
 
             <div class="timer-stage">
                 <div id="stadium-wrap" class="stadium-wrap">
@@ -549,6 +618,11 @@
             <div class="section-head">
                 <h2 class="section-title">Routine</h2>
                 <span id="routine-progress-text" class="section-progress">0 / 24 sets</span>
+            </div>
+            <div id="preset-row" class="preset-row" aria-label="Routine presets">
+                <button type="button" class="preset-pill" data-preset="handstand">Handstand Core</button>
+                <button type="button" class="preset-pill" data-preset="knees_ankles">Knees &amp; Ankles</button>
+                <button type="button" class="preset-pill" data-preset="calisthenics_full">Calisthenics + Legs</button>
             </div>
             <div id="routine-list" class="routine-list"></div>
             <button id="btn-open-library" type="button" class="add-ex-btn">+ Add Exercise</button>
@@ -640,6 +714,62 @@
         </div>
     </div>
 
+    <!-- Spotify Player Modal -->
+    <div id="modal-spotify" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h3 class="modal-title" style="display:flex;align-items:center;gap:8px;">
+                    <span style="color:#1ed760;">♫</span> Spotify Player
+                </h3>
+                <button id="btn-close-spotify" type="button" class="icon-close">✕</button>
+            </div>
+
+            <!-- Live Remote Controls (when connected via Spotify PKCE) -->
+            <div id="sp-remote-box" class="setting-block hidden" style="margin-bottom:12px;">
+                <div class="setting-label">
+                    <span>Now Playing</span>
+                    <span id="sp-remote-status" style="color:#1ed760;">Connected</span>
+                </div>
+                <div class="account-card" style="margin-bottom:10px;">
+                    <img id="sp-modal-art" class="account-avatar" style="border-radius:8px;" alt="">
+                    <div class="account-info">
+                        <div id="sp-modal-track" class="account-name">Open Spotify &amp; start music</div>
+                        <div id="sp-modal-artist" class="account-email">Remote controls active</div>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-bottom:8px;">
+                    <button id="btn-sp-prev" type="button" class="btn-sm">⏮ Prev</button>
+                    <button id="btn-sp-play" type="button" class="btn-spotify" style="height:38px;">▶ Play</button>
+                    <button id="btn-sp-next" type="button" class="btn-sm">Next ⏭</button>
+                </div>
+                <button id="btn-sp-disconnect" type="button" class="btn-sm" style="width:100%;">Disconnect Spotify Remote</button>
+            </div>
+
+            <!-- Playlist Quick Launch & Embed (works immediately without OAuth) -->
+            <div class="setting-block" style="margin-bottom:12px;">
+                <div class="setting-label"><span>Workout Playlist</span><span>Quick Launch</span></div>
+                <input id="input-sp-playlist" type="url" class="text-input" placeholder="Paste Spotify playlist/album link..." style="margin-bottom:8px;">
+                <div class="action-grid" style="margin-bottom:8px;">
+                    <button id="btn-sp-open-app" type="button" class="btn-spotify" style="height:38px;">Open in Spotify</button>
+                    <button id="btn-sp-toggle-embed" type="button" class="btn-sm">Show Embed</button>
+                </div>
+                <div id="sp-embed-wrap" class="spotify-embed-wrap hidden">
+                    <iframe id="sp-embed-iframe" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+                </div>
+            </div>
+
+            <!-- Optional Remote Control OAuth Setup -->
+            <div id="sp-connect-box" class="setting-block">
+                <div class="setting-label"><span>In-App Remote Control</span><span>Spotify API</span></div>
+                <p style="font-size:12px;color:var(--text-muted);margin:0 0 8px;line-height:1.4;">
+                    Control Spotify tracks right from the timer screen. Create a free app at <b>developer.spotify.com</b>, add Redirect URI <code id="sp-redirect-hint" style="color:var(--emerald-bright);font-size:11px;user-select:text;-webkit-user-select:text;"></code>, and paste its Client ID:
+                </p>
+                <input id="input-sp-client-id" type="text" class="text-input" placeholder="Spotify Client ID (32 chars)" style="margin-bottom:8px;">
+                <button id="btn-sp-connect" type="button" class="btn-sm emerald" style="width:100%;">Connect Spotify Remote</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Reset Confirmation Modal -->
     <div id="modal-reset" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal-card" style="max-width:360px;">
@@ -681,7 +811,17 @@
             heelPull: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="58" y1="6" x2="58" y2="50" stroke="#3f3f46" stroke-width="2.5"/><line x1="12" y1="50" x2="68" y2="50" stroke="#3f3f46" stroke-width="2"/><circle cx="42" cy="37" r="4"/><path d="M42 48 L42 28 L44 10"/><path d="M44 10 L56 14" stroke-dasharray="3 3"/></svg>',
             pseudoPlanche: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="18" cy="28" r="4"/><path d="M22 31 L62 46"/><path d="M34 36 L26 48"/></svg>',
             archHold: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="24" cy="29" r="4"/><path d="M12 22 L28 36 Q42 44 56 36 L70 24"/></svg>',
-            sidePlank: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="22" cy="24" r="4"/><path d="M26 28 L64 46"/><path d="M28 30 L28 48"/><path d="M28 28 L28 12"/></svg>'
+            sidePlank: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="22" cy="24" r="4"/><path d="M26 28 L64 46"/><path d="M28 30 L28 48"/><path d="M28 28 L28 12"/></svg>',
+            dips: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="16" y1="30" x2="64" y2="30" stroke="#3f3f46" stroke-width="2.5"/><line x1="20" y1="30" x2="20" y2="50" stroke="#3f3f46" stroke-width="2"/><line x1="60" y1="30" x2="60" y2="50" stroke="#3f3f46" stroke-width="2"/><circle cx="40" cy="12" r="4"/><path d="M40 16 L40 34 L34 48"/><path d="M40 34 L46 48"/><path d="M31 22 L31 30 M49 22 L49 30"/><path d="M31 22 L49 22"/></svg>',
+            pullup: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="10" x2="68" y2="10" stroke="#3f3f46" stroke-width="2.5"/><circle cx="40" cy="20" r="4"/><path d="M28 10 L32 24 L48 24 L52 10"/><path d="M40 24 L40 40 L35 50 M40 40 L45 50"/></svg>',
+            frontLever: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="10" x2="68" y2="10" stroke="#3f3f46" stroke-width="2.5"/><circle cx="24" cy="34" r="4"/><path d="M36 10 L34 34"/><path d="M28 34 L54 34 L48 24 L40 34"/></svg>',
+            archerPush: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="26" cy="30" r="4"/><path d="M28 34 L62 46"/><path d="M30 35 L26 48"/><path d="M34 34 L12 48" stroke="#fbbf24"/></svg>',
+            tibialis: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="20" y1="6" x2="20" y2="48" stroke="#3f3f46" stroke-width="2.5"/><line x1="10" y1="48" x2="70" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="28" cy="14" r="4"/><path d="M24 20 L26 32 L46 47"/><path d="M46 47 L56 41" stroke="#34d399"/></svg>',
+            atgSplit: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="42" cy="14" r="4"/><path d="M42 18 L40 32 L54 36 L44 48"/><path d="M40 32 L18 46 L14 48"/><circle cx="54" cy="36" r="2.2" fill="#34d399"/></svg>',
+            calfRaise: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="38" cy="12" r="4"/><path d="M38 16 L38 28 L46 36 L42 46"/><path d="M42 46 L48 48" stroke="#34d399"/><path d="M56 44 L56 32 M52 36 L56 32 L60 36" stroke="#34d399" stroke-width="2"/></svg>',
+            wallSit: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="6" x2="22" y2="48" stroke="#3f3f46" stroke-width="2.5"/><line x1="12" y1="48" x2="70" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="29" cy="16" r="4"/><path d="M27 21 L27 34 L46 34 L46 48 L52 48"/></svg>',
+            ankleRock: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="38" cy="16" r="4"/><path d="M38 20 L36 34 L54 36 L44 48 L56 48"/><path d="M36 34 L28 48 L16 48"/><path d="M52 28 L60 28 M57 25 L60 28 L57 31" stroke="#34d399" stroke-width="2"/></svg>',
+            pistol: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="48" x2="74" y2="48" stroke="#3f3f46" stroke-width="2"/><circle cx="34" cy="20" r="4"/><path d="M34 24 L30 38 L42 36 L34 48"/><path d="M30 38 L58 38"/><path d="M34 28 L50 28"/></svg>'
         };
 
         const EXERCISE_LIBRARY = [
@@ -714,10 +854,37 @@
             { id: 'arch_body_hold', name: 'Arch Body Hold', category: 'Back', sets: 3, baseSec: 25, svg: SVGS.archHold, cue: 'Squeeze glutes, point toes, and hold a smooth bow shape off the floor.',
               levels: [{ name: 'Prone Cobra Hold', sec: 20 }, { name: 'Arch Body Hold', sec: 25 }, { name: 'Arms-Overhead Arch Hold', sec: 30 }, { name: 'Arch Body Rocks', sec: 30 }, { name: 'Hollow-to-Arch Floor Rolls', sec: 35 }, { name: 'Weighted Arch Hold', sec: 30 }, { name: 'Full Bridge Push-Up Hold', sec: 30 }] },
             { id: 'side_plank_hold', name: 'Side Plank Hold', category: 'Core', sets: 3, baseSec: 30, svg: SVGS.sidePlank, cue: 'Drive hips high in one straight line from ankles through shoulders.',
-              levels: [{ name: 'Knee Side Plank Hold', sec: 25 }, { name: 'Side Plank Hold', sec: 30 }, { name: 'Side Plank Hip Dips', sec: 30 }, { name: 'Star Side Plank Hold', sec: 30 }, { name: 'Side Plank Crunch', sec: 35 }, { name: 'Copenhagen Side Plank', sec: 25 }, { name: 'Human Flag Tuck Hold', sec: 20 }] }
+              levels: [{ name: 'Knee Side Plank Hold', sec: 25 }, { name: 'Side Plank Hold', sec: 30 }, { name: 'Side Plank Hip Dips', sec: 30 }, { name: 'Star Side Plank Hold', sec: 30 }, { name: 'Side Plank Crunch', sec: 35 }, { name: 'Copenhagen Side Plank', sec: 25 }, { name: 'Human Flag Tuck Hold', sec: 20 }] },
+            // Additional Calisthenics Classics
+            { id: 'dips_support', name: 'Parallel Bar Dips', category: 'Strength', sets: 3, baseSec: 30, svg: SVGS.dips, cue: 'Depress shoulders away from ears, lower to 90° elbows, and press to full lockout.',
+              levels: [{ name: 'Bench Support Hold', sec: 25 }, { name: 'Parallel Bar / Chair Dips', sec: 30 }, { name: 'Slow 3s-Negative Dips', sec: 30 }, { name: 'Deep Chest-Lean Dips', sec: 30 }, { name: 'Ring Support & Dips', sec: 30 }, { name: 'L-Sit Dips', sec: 25 }, { name: 'Bulgarian Ring Dips', sec: 25 }] },
+            { id: 'pullup_hang', name: 'Pull-Ups & Active Hang', category: 'Back', sets: 3, baseSec: 30, svg: SVGS.pullup, cue: 'Pull shoulder blades down first, drive elbows toward ribs, and control the descent.',
+              levels: [{ name: 'Active Dead Hang', sec: 30 }, { name: 'Scapular Pull-Ups', sec: 30 }, { name: 'Inverted / Australian Rows', sec: 30 }, { name: 'Slow-Negative Pull-Ups', sec: 30 }, { name: 'Strict Pull-Ups', sec: 30 }, { name: 'Archer Pull-Ups', sec: 30 }, { name: 'L-Sit Pull-Ups', sec: 25 }] },
+            { id: 'front_lever_tuck', name: 'Tuck Front Lever Hold', category: 'Core', sets: 3, baseSec: 20, svg: SVGS.frontLever, cue: 'Lock arms completely straight, depress lats hard, and keep hips level with shoulders.',
+              levels: [{ name: 'Supine Hollow Lat Press', sec: 25 }, { name: 'Tuck Front Lever Hold', sec: 20 }, { name: 'Advanced Tuck Front Lever', sec: 20 }, { name: 'Single-Leg Front Lever', sec: 20 }, { name: 'Straddle Front Lever', sec: 15 }, { name: 'Half-Lay Front Lever', sec: 15 }, { name: 'Full Front Lever Hold', sec: 15 }] },
+            { id: 'archer_pushups', name: 'Archer Push Ups', category: 'Strength', sets: 3, baseSec: 30, svg: SVGS.archerPush, cue: 'Keep the assisting arm straight out to the side while lowering chest over the working hand.',
+              levels: [{ name: 'Wide-Grip Push Ups', sec: 30 }, { name: 'Diamond Push Ups', sec: 30 }, { name: 'Incline Archer Push Ups', sec: 30 }, { name: 'Floor Archer Push Ups', sec: 30 }, { name: 'Typewriter Push Ups', sec: 30 }, { name: 'Assisted One-Arm Push Ups', sec: 25 }, { name: 'Strict One-Arm Push Ups', sec: 25 }] },
+            // Knees & Ankles Bulletproofing (ATG / Knees-Over-Toes)
+            { id: 'tibialis_raises', name: 'Tibialis Raises', category: 'Knees & Ankles', sets: 3, baseSec: 30, svg: SVGS.tibialis, cue: 'Lean hips against a wall with straight knees and pull toes as high toward shins as possible.',
+              levels: [{ name: 'Seated Toe Raises', sec: 30 }, { name: 'Wall Tibialis Raises', sec: 30 }, { name: 'Deep-Lean Wall Tib Raises', sec: 35 }, { name: 'Paused-Top Tibialis Raises', sec: 35 }, { name: 'Single-Leg Wall Tib Raises', sec: 30 }, { name: 'Weighted Tibialis Raises', sec: 30 }, { name: 'Single-Leg Weighted Tib Raises', sec: 30 }] },
+            { id: 'atg_split_squat', name: 'ATG Split Squat', category: 'Knees & Ankles', sets: 3, baseSec: 30, svg: SVGS.atgSplit, cue: 'Drive front knee fully forward over toes until hamstring covers calf; keep back knee straight.',
+              levels: [{ name: 'High-Elevated ATG Split Squat', sec: 30 }, { name: 'Elevated ATG Split Squat', sec: 30 }, { name: 'Flat-Ground ATG Split Squat', sec: 35 }, { name: 'Paused-Bottom ATG Split Squat', sec: 35 }, { name: 'Rear-Elevated ATG Split Squat', sec: 35 }, { name: 'Weighted ATG Split Squat', sec: 35 }, { name: 'Deficit Weighted ATG Split Squat', sec: 40 }] },
+            { id: 'kot_calf_raises', name: 'Knees-Over-Toes Calf Raises', category: 'Knees & Ankles', sets: 3, baseSec: 30, svg: SVGS.calfRaise, cue: 'Keep knees bent forward over toes throughout to load the soleus and Achilles tendon deeply.',
+              levels: [{ name: 'Standing Straight Calf Raises', sec: 30 }, { name: 'Bent-Knee Soleus Calf Raises', sec: 30 }, { name: 'Deficit Bent-Knee Calf Raises', sec: 35 }, { name: 'Slow 3s-Negative Calf Raises', sec: 35 }, { name: 'Single-Leg Straight Calf Raises', sec: 30 }, { name: 'Single-Leg Bent-Knee Calf Raises', sec: 30 }, { name: 'Single-Leg Deficit Weighted Calf', sec: 35 }] },
+            { id: 'wall_sit_vmo', name: 'VMO Wall Sit & Poliquin', category: 'Knees & Ankles', sets: 3, baseSec: 35, svg: SVGS.wallSit, cue: 'Press back flat against wall, load evenly through midfoot, and squeeze quads for tendon health.',
+              levels: [{ name: 'High 45° Wall Sit Hold', sec: 30 }, { name: '90° Wall Sit Isometric', sec: 35 }, { name: 'Heel-Elevated VMO Wall Sit', sec: 35 }, { name: 'Poliquin Heel-Elevated Step-Ups', sec: 35 }, { name: 'Single-Leg Wall Sit Hold', sec: 25 }, { name: 'Sissy Squat Eccentrics', sec: 30 }, { name: 'Full Knees-Over-Toes Sissy Squat', sec: 30 }] },
+            { id: 'ankle_dorsiflexion', name: 'Ankle Dorsiflexion Rocks', category: 'Knees & Ankles', sets: 3, baseSec: 30, svg: SVGS.ankleRock, cue: 'Keep front heel glued flat to the floor while gently pushing knee straight over the 2nd–3rd toe.',
+              levels: [{ name: 'Seated Ankle Circles & Alphabet', sec: 30 }, { name: 'Half-Kneeling Ankle Rocks', sec: 30 }, { name: 'Loaded Knee-Over-Toe Rocks', sec: 35 }, { name: 'Deep Squat Ankle Shifts', sec: 35 }, { name: 'Banded Ankle Mobilization Rocks', sec: 35 }, { name: 'Single-Leg Balance Star Reach', sec: 30 }, { name: 'Eyes-Closed Single-Leg Balance', sec: 30 }] },
+            { id: 'pistol_squat', name: 'Pistol Squat Progression', category: 'Knees & Ankles', sets: 3, baseSec: 30, svg: SVGS.pistol, cue: 'Keep standing heel planted, track knee smoothly over toes, and control the bottom position.',
+              levels: [{ name: 'Deep Bodyweight Squats', sec: 30 }, { name: 'Box-Assisted Pistol Squats', sec: 30 }, { name: 'Heel-Elevated Counterbalance Pistol', sec: 30 }, { name: 'Rolling Pistol Squats', sec: 30 }, { name: 'Slow 4s-Negative Pistol Squats', sec: 30 }, { name: 'Strict Full Pistol Squats', sec: 30 }, { name: 'Shrimp / Dragon Pistol Squats', sec: 30 }] }
         ];
 
         const DEFAULT_ROUTINE_IDS = ['plank_rotations', 'chest_to_wall_hs', 'pike_shoulder_taps', 'frog_stand', 'pike_pushups', 'hollow_body_hold', 'lsit_hold', 'superman_raises'];
+        const ROUTINE_PRESETS = {
+            handstand: { label: 'Handstand Core', ids: DEFAULT_ROUTINE_IDS },
+            knees_ankles: { label: 'Knees & Ankles', ids: ['ankle_dorsiflexion', 'tibialis_raises', 'kot_calf_raises', 'atg_split_squat', 'wall_sit_vmo', 'pistol_squat'] },
+            calisthenics_full: { label: 'Calisthenics + Legs', ids: ['plank_rotations', 'chest_to_wall_hs', 'dips_support', 'pullup_hang', 'archer_pushups', 'front_lever_tuck', 'tibialis_raises', 'atg_split_squat', 'pistol_squat'] }
+        };
         const LIB_BY_ID = {};
         EXERCISE_LIBRARY.forEach(ex => { LIB_BY_ID[ex.id] = ex; });
 
@@ -743,6 +910,9 @@
         const EX_STATS_KEY = 'hs_timer_exstats_v7';
         const AUTH_PROFILE_KEY = 'hs_timer_google_profile_v7';
         const AUTH_TOKEN_KEY = 'hs_timer_google_token_v7';
+        const SPOTIFY_CFG_KEY = 'hs_timer_spotify_cfg_v1';
+        const SPOTIFY_TOKEN_KEY = 'hs_timer_spotify_token_v1';
+        const DEFAULT_SPOTIFY_PLAYLIST = 'https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP';
 
         function buildDefaultRoutine() {
             return DEFAULT_ROUTINE_IDS.map((id, idx) => ({ uid: id + '_' + idx, exId: id, level: 0, completedSets: 0 }));
@@ -751,6 +921,7 @@
         const state = {
             routine: buildDefaultRoutine(),
             routineUpdatedAt: 0,
+            activePreset: 'handstand',
             currentIndex: 0,
             currentSet: 1,
             phase: 'WORK',
@@ -778,6 +949,17 @@
                 cloudFileId: null,
                 lastSyncAt: 0,
                 isSyncing: false
+            },
+            spotify: {
+                playlistUrl: DEFAULT_SPOTIFY_PLAYLIST,
+                clientId: '',
+                accessToken: null,
+                tokenExpiresAt: 0,
+                embedVisible: false,
+                trackName: '',
+                artistName: '',
+                albumArt: '',
+                isPlaying: false
             }
         };
 
@@ -896,6 +1078,19 @@
                 if (gt && gt.accessToken && gt.tokenExpiresAt > Date.now() + 30000) {
                     state.google.accessToken = gt.accessToken;
                     state.google.tokenExpiresAt = gt.tokenExpiresAt;
+                }
+            } catch (e) {}
+
+            try {
+                const sp = JSON.parse(safeLocalGet(SPOTIFY_CFG_KEY) || 'null');
+                if (sp && typeof sp === 'object') {
+                    if (sp.playlistUrl) state.spotify.playlistUrl = sp.playlistUrl;
+                    if (sp.clientId) state.spotify.clientId = sp.clientId;
+                }
+                const spt = JSON.parse(safeSessionGet(SPOTIFY_TOKEN_KEY) || 'null');
+                if (spt && spt.accessToken && spt.tokenExpiresAt > Date.now() + 20000) {
+                    state.spotify.accessToken = spt.accessToken;
+                    state.spotify.tokenExpiresAt = spt.tokenExpiresAt;
                 }
             } catch (e) {}
 
@@ -1354,6 +1549,306 @@
         };
 
         // =========================================================================
+        // Spotify Player (Quick Launch + Embed + Optional PKCE Remote Control)
+        // =========================================================================
+        let spotifyPollTimer = null;
+
+        function persistSpotifyConfig() {
+            safeLocalSet(SPOTIFY_CFG_KEY, JSON.stringify({
+                playlistUrl: state.spotify.playlistUrl,
+                clientId: state.spotify.clientId
+            }));
+            if (state.spotify.accessToken && state.spotify.tokenExpiresAt > Date.now()) {
+                safeSessionSet(SPOTIFY_TOKEN_KEY, JSON.stringify({
+                    accessToken: state.spotify.accessToken,
+                    tokenExpiresAt: state.spotify.tokenExpiresAt
+                }));
+            } else {
+                try { sessionStorage.removeItem(SPOTIFY_TOKEN_KEY); } catch (e) {}
+            }
+        }
+
+        function parseSpotifyResource(raw) {
+            const str = String(raw || '').trim();
+            if (!str) return null;
+            // Match spotify:playlist:ID or https://open.spotify.com/playlist/ID
+            let m = str.match(/spotify:(playlist|album|track|artist|episode|show):([a-zA-Z0-9]+)/i);
+            if (m) {
+                const kind = m[1].toLowerCase(), id = m[2];
+                return { kind, id, uri: 'spotify:' + kind + ':' + id, webUrl: 'https://open.spotify.com/' + kind + '/' + id, embedUrl: 'https://open.spotify.com/embed/' + kind + '/' + id + '?utm_source=generator&theme=0' };
+            }
+            m = str.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|episode|show)\/([a-zA-Z0-9]+)/i);
+            if (m) {
+                const kind = m[1].toLowerCase(), id = m[2];
+                return { kind, id, uri: 'spotify:' + kind + ':' + id, webUrl: 'https://open.spotify.com/' + kind + '/' + id, embedUrl: 'https://open.spotify.com/embed/' + kind + '/' + id + '?utm_source=generator&theme=0' };
+            }
+            return null;
+        }
+
+        function openInSpotifyApp() {
+            const parsed = parseSpotifyResource(state.spotify.playlistUrl);
+            const appUri = parsed ? parsed.uri : 'spotify://';
+            const webUrl = parsed ? parsed.webUrl : 'https://open.spotify.com/';
+            if (isNativeIOS()) {
+                postNative({ type: 'openExternalUrl', url: appUri, fallback: webUrl });
+            } else {
+                window.open(webUrl, '_blank', 'noopener');
+            }
+        }
+
+        async function generatePkcePair() {
+            const arr = new Uint8Array(48);
+            crypto.getRandomValues(arr);
+            const verifier = btoa(String.fromCharCode(...arr)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+            const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            return { verifier, challenge };
+        }
+
+        function getSpotifyRedirectUri() {
+            return isNativeIOS()
+                ? 'handstandtimer://spotify-callback'
+                : (location.origin + location.pathname);
+        }
+
+        async function connectSpotifyRemote() {
+            const clientId = (el.inputSpClientId.value || state.spotify.clientId || '').trim();
+            if (!clientId) {
+                showToast('Paste a Spotify Client ID first');
+                return;
+            }
+            state.spotify.clientId = clientId;
+            persistSpotifyConfig();
+            if (isNativeIOS()) {
+                postNative({ type: 'spotifySignIn', clientId });
+                return;
+            }
+            try {
+                const { verifier, challenge } = await generatePkcePair();
+                const oauthState = 'sp_' + Math.random().toString(36).slice(2, 12);
+                safeSessionSet('hs_sp_verifier', verifier);
+                safeSessionSet('hs_sp_state', oauthState);
+                const params = new URLSearchParams({
+                    client_id: clientId,
+                    response_type: 'code',
+                    redirect_uri: getSpotifyRedirectUri(),
+                    scope: 'user-read-playback-state user-modify-playback-state user-read-currently-playing',
+                    code_challenge_method: 'S256',
+                    code_challenge: challenge,
+                    state: oauthState
+                });
+                location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+            } catch (e) {
+                showToast('Could not start Spotify auth');
+            }
+        }
+
+        async function handleWebSpotifyCallback() {
+            if (isNativeIOS()) return;
+            const qs = new URLSearchParams(location.search);
+            const code = qs.get('code');
+            const st = qs.get('state');
+            if (!code || !st || !st.startsWith('sp_')) return;
+            const expectedState = safeSessionGet('hs_sp_state');
+            const verifier = safeSessionGet('hs_sp_verifier');
+            history.replaceState({}, document.title, location.pathname);
+            if (!verifier || (expectedState && st !== expectedState) || !state.spotify.clientId) return;
+            try {
+                const body = new URLSearchParams({
+                    client_id: state.spotify.clientId,
+                    grant_type: 'authorization_code',
+                    code,
+                    redirect_uri: getSpotifyRedirectUri(),
+                    code_verifier: verifier
+                });
+                const res = await fetch('https://accounts.spotify.com/api/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.access_token) {
+                    state.spotify.accessToken = data.access_token;
+                    state.spotify.tokenExpiresAt = Date.now() + ((Number(data.expires_in) || 3500) - 60) * 1000;
+                    persistSpotifyConfig();
+                    startSpotifyPolling();
+                    renderSpotifyUI();
+                    showToast('Spotify Remote Connected');
+                }
+            } catch (e) {}
+        }
+
+        function disconnectSpotifyRemote() {
+            if (isNativeIOS()) postNative({ type: 'spotifySignOut' });
+            state.spotify.accessToken = null;
+            state.spotify.tokenExpiresAt = 0;
+            state.spotify.trackName = '';
+            state.spotify.artistName = '';
+            state.spotify.albumArt = '';
+            state.spotify.isPlaying = false;
+            stopSpotifyPolling();
+            persistSpotifyConfig();
+            renderSpotifyUI();
+            showToast('Spotify Remote Disconnected');
+        }
+
+        async function spotifyApi(path, method) {
+            if (!state.spotify.accessToken || state.spotify.tokenExpiresAt <= Date.now() + 10000) {
+                if (isNativeIOS()) postNative({ type: 'spotifyRefreshToken' });
+                return null;
+            }
+            try {
+                const res = await fetch('https://api.spotify.com/v1/me/player' + path, {
+                    method: method || 'GET',
+                    headers: { Authorization: 'Bearer ' + state.spotify.accessToken }
+                });
+                if (res.status === 401) {
+                    state.spotify.accessToken = null;
+                    state.spotify.tokenExpiresAt = 0;
+                    persistSpotifyConfig();
+                    if (isNativeIOS()) postNative({ type: 'spotifyRefreshToken' });
+                    renderSpotifyUI();
+                    return null;
+                }
+                if (res.status === 204 || !res.ok) return { status: res.status };
+                return await res.json();
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function refreshSpotifyPlayback() {
+            if (!state.spotify.accessToken || document.visibilityState !== 'visible') return;
+            const data = await spotifyApi('', 'GET');
+            if (!data) return;
+            if (data.item) {
+                state.spotify.trackName = data.item.name || '';
+                state.spotify.artistName = Array.isArray(data.item.artists) ? data.item.artists.map(a => a.name).join(', ') : '';
+                const imgs = (data.item.album && data.item.album.images) || [];
+                state.spotify.albumArt = (imgs[imgs.length - 1] && imgs[imgs.length - 1].url) || (imgs[0] && imgs[0].url) || '';
+                state.spotify.isPlaying = Boolean(data.is_playing);
+            } else {
+                state.spotify.isPlaying = false;
+            }
+            renderSpotifyUI();
+        }
+
+        async function spotifyCommand(cmd) {
+            if (!state.spotify.accessToken) { openInSpotifyApp(); return; }
+            if (cmd === 'toggle') {
+                await spotifyApi(state.spotify.isPlaying ? '/pause' : '/play', 'PUT');
+                state.spotify.isPlaying = !state.spotify.isPlaying;
+            } else if (cmd === 'next') {
+                await spotifyApi('/next', 'POST');
+            } else if (cmd === 'prev') {
+                await spotifyApi('/previous', 'POST');
+            }
+            renderSpotifyUI();
+            setTimeout(refreshSpotifyPlayback, 550);
+        }
+
+        function startSpotifyPolling() {
+            stopSpotifyPolling();
+            if (!state.spotify.accessToken) return;
+            refreshSpotifyPlayback();
+            spotifyPollTimer = setInterval(refreshSpotifyPlayback, 6000);
+        }
+        function stopSpotifyPolling() {
+            if (spotifyPollTimer) { clearInterval(spotifyPollTimer); spotifyPollTimer = null; }
+        }
+
+        window.onNativeSpotifyAuth = function (payload) {
+            if (!payload || payload.error) {
+                if (payload && payload.error !== 'cancelled') showToast('Spotify auth failed');
+                return;
+            }
+            state.spotify.accessToken = payload.accessToken || null;
+            state.spotify.tokenExpiresAt = payload.expiresAt || (Date.now() + 3400 * 1000);
+            persistSpotifyConfig();
+            startSpotifyPolling();
+            renderSpotifyUI();
+            if (!payload.silent) showToast('Spotify Remote Connected');
+        };
+
+        // =========================================================================
+        // Native iOS Background Timer Scheduler Sync
+        // Sends the full remaining timeline to Swift so 3-2-1 & phase cues keep
+        // counting and playing over music even when app is minimized / screen locked!
+        // =========================================================================
+        function buildUpcomingPhases() {
+            if (!state.isRunning || !state.phaseEndTimestamp || state.phase === 'COMPLETE') return [];
+            const phases = [];
+            let simPhase = state.phase;
+            let simIdx = state.currentIndex;
+            let simSet = state.currentSet;
+            let cursorEnd = state.phaseEndTimestamp;
+
+            for (let step = 0; step < 120; step++) {
+                if (simPhase === 'WARMUP') {
+                    phases.push({ phase: 'WARMUP', endTimestampMs: cursorEnd, endCue: 'go' });
+                    simPhase = 'WORK';
+                    simIdx = 0;
+                    simSet = 1;
+                    const first = state.routine[0];
+                    if (!first) break;
+                    cursorEnd += getVariant(first.exId, first.level).sec * 1000;
+                } else if (simPhase === 'WORK') {
+                    const item = state.routine[simIdx];
+                    if (!item) break;
+                    const v = getVariant(item.exId, item.level);
+                    const isLast = (simIdx >= state.routine.length - 1 && simSet >= v.sets);
+                    phases.push({ phase: 'WORK', endTimestampMs: cursorEnd, endCue: isLast ? 'complete' : 'rest' });
+                    if (isLast) break;
+                    simPhase = 'REST';
+                    cursorEnd += state.restSec * 1000;
+                } else if (simPhase === 'REST') {
+                    const item = state.routine[simIdx];
+                    const v = item ? getVariant(item.exId, item.level) : { sets: 3 };
+                    if (simSet < v.sets) {
+                        simSet += 1;
+                    } else if (simIdx < state.routine.length - 1) {
+                        simIdx += 1;
+                        simSet = 1;
+                    } else {
+                        phases.push({ phase: 'REST', endTimestampMs: cursorEnd, endCue: 'complete' });
+                        break;
+                    }
+                    phases.push({ phase: 'REST', endTimestampMs: cursorEnd, endCue: 'go' });
+                    simPhase = 'WORK';
+                    const nextItem = state.routine[simIdx];
+                    if (!nextItem) break;
+                    cursorEnd += getVariant(nextItem.exId, nextItem.level).sec * 1000;
+                } else {
+                    break;
+                }
+            }
+            return phases;
+        }
+
+        function syncNativeTimerSchedule() {
+            if (!isNativeIOS()) return;
+            postNative({
+                type: 'syncTimerSchedule',
+                isRunning: Boolean(state.isRunning && state.phase !== 'COMPLETE'),
+                volume: state.volume,
+                isMuted: state.isMuted,
+                phases: buildUpcomingPhases()
+            });
+        }
+
+        // Invoked immediately by iOS ViewController on willEnterForeground / didBecomeActive
+        window.onNativeResume = function () {
+            catchUpFromWallClock(false);
+            if (state.isRunning) {
+                startTicker();
+                requestWakeLock();
+            }
+            syncNativeTimerSchedule();
+            if (state.spotify.accessToken) refreshSpotifyPlayback();
+        };
+
+        // =========================================================================
         // Smooth 60/120 FPS rAF + 250ms wall-clock ticker + Stadium Perimeter SVG
         // =========================================================================
         let tickInterval = null, rafId = null;
@@ -1581,10 +2076,17 @@
             const now = Date.now();
             const rem = state.phaseEndTimestamp - now;
             if (rem <= 0) {
-                if (now - state.phaseEndTimestamp > 1500) { catchUpFromWallClock(false); return; }
+                if (now - state.phaseEndTimestamp > 1500) {
+                    catchUpFromWallClock(false);
+                    if (state.isRunning) startRafLoop();
+                    syncNativeTimerSchedule();
+                    return;
+                }
                 advancePhase(false, false);
+                if (state.isRunning) startRafLoop();
                 persistState();
                 renderAll();
+                syncNativeTimerSchedule();
                 return;
             }
             state.remainingMs = rem;
@@ -1614,18 +2116,19 @@
             }
             persistState();
             renderAll();
+            syncNativeTimerSchedule();
         }
 
         function stepBackPrev() {
             unlockAudioEngine();
             state.isRunning = false; state.phaseEndTimestamp = null; state.lastBeepSec = null;
             stopTicker(); releaseWakeLock();
-            if (state.phase === 'WARMUP') { state.totalMs = 300000; state.remainingMs = 300000; persistState(); renderAll(); return; }
+            if (state.phase === 'WARMUP') { state.totalMs = 300000; state.remainingMs = 300000; persistState(); renderAll(); syncNativeTimerSchedule(); return; }
             if (state.phase === 'COMPLETE') {
                 state.currentIndex = Math.max(0, state.routine.length - 1);
                 const item = getCurrentItem();
                 if (item) { item.completedSets = Math.max(0, item.completedSets - 1); state.currentSet = Math.max(1, item.completedSets + 1); }
-                loadWorkPhase(false); persistState(); renderAll(); return;
+                loadWorkPhase(false); persistState(); renderAll(); syncNativeTimerSchedule(); return;
             }
             if (state.phase === 'REST') {
                 const item = getCurrentItem();
@@ -1634,7 +2137,7 @@
                     state.currentIndex -= 1; const p = getCurrentItem();
                     if (p) { p.completedSets = Math.max(0, p.completedSets - 1); state.currentSet = p.completedSets + 1; }
                 }
-                loadWorkPhase(false); persistState(); renderAll(); return;
+                loadWorkPhase(false); persistState(); renderAll(); syncNativeTimerSchedule(); return;
             }
             const curr = getCurrentItem();
             if (curr && curr.completedSets > 0) { state.phase = 'REST'; state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
@@ -1644,7 +2147,7 @@
                 if (p && p.completedSets > 0) { state.currentSet = Math.min(pv.sets, p.completedSets); state.phase = 'REST'; state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
                 else { state.currentSet = 1; loadWorkPhase(false); }
             } else { state.currentSet = 1; loadWorkPhase(false); }
-            persistState(); renderAll();
+            persistState(); renderAll(); syncNativeTimerSchedule();
         }
 
         function skipCurrentPhase() {
@@ -1656,21 +2159,34 @@
             if (state.phase === 'COMPLETE') { state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock(); }
             else if (wasRunning) { state.isRunning = true; state.phaseEndTimestamp = Date.now() + state.remainingMs; startTicker(); requestWakeLock(); }
             else { state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock(); }
-            persistState(); renderAll();
+            persistState(); renderAll(); syncNativeTimerSchedule();
         }
 
         function startWarmUp() {
             unlockAudioEngine();
             state.phase = 'WARMUP'; state.totalMs = 300000; state.remainingMs = 300000;
             state.isRunning = true; state.phaseEndTimestamp = Date.now() + state.remainingMs; state.lastBeepSec = null;
-            startTicker(); requestWakeLock(); closeDrawer(); persistState(); renderAll(); showToast('5-Minute Warm-Up Started');
+            startTicker(); requestWakeLock(); closeDrawer(); persistState(); renderAll(); syncNativeTimerSchedule(); showToast('5-Minute Warm-Up Started');
         }
 
         function resetWorkoutSession() {
             state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock();
             state.currentSessionId = 's_' + Date.now();
             state.routine.forEach(i => { i.completedSets = 0; });
-            state.currentIndex = 0; state.currentSet = 1; loadWorkPhase(false); persistState(); renderAll(); showToast('Workout Reset');
+            state.currentIndex = 0; state.currentSet = 1; loadWorkPhase(false); persistState(); renderAll(); syncNativeTimerSchedule(); showToast('Workout Reset');
+        }
+
+        function applyRoutinePreset(presetKey) {
+            const preset = ROUTINE_PRESETS[presetKey];
+            if (!preset) return;
+            state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock();
+            state.activePreset = presetKey;
+            state.routine = preset.ids.map((id, idx) => ({ uid: id + '_' + Date.now() + '_' + idx, exId: id, level: 0, completedSets: 0 }));
+            state.routineUpdatedAt = Date.now();
+            state.currentIndex = 0; state.currentSet = 1;
+            loadWorkPhase(false);
+            persistState(); renderAll(); syncNativeTimerSchedule(); scheduleAutoSync();
+            showToast('Loaded: ' + preset.label);
         }
 
         // =========================================================================
@@ -1682,6 +2198,17 @@
             el = {
                 drawerOverlay: $('drawer-overlay'), btnOpenDrawer: $('btn-open-drawer'), btnCloseDrawer: $('btn-close-drawer'),
                 btnGuideToggle: $('btn-guide-toggle'), pillMute: $('pill-mute'), pillSync: $('pill-sync'), btnTopStats: $('btn-top-stats'),
+                btnOpenSpotify: $('btn-open-spotify'), spotifyMiniBar: $('spotify-mini-bar'),
+                spMiniArt: $('sp-mini-art'), spMiniOpen: $('sp-mini-open'), spMiniTrack: $('sp-mini-track'), spMiniArtist: $('sp-mini-artist'),
+                btnSpMiniPrev: $('btn-sp-mini-prev'), btnSpMiniPlay: $('btn-sp-mini-play'), btnSpMiniNext: $('btn-sp-mini-next'),
+                modalSpotify: $('modal-spotify'), btnCloseSpotify: $('btn-close-spotify'),
+                spRemoteBox: $('sp-remote-box'), spConnectBox: $('sp-connect-box'), spModalArt: $('sp-modal-art'),
+                spModalTrack: $('sp-modal-track'), spModalArtist: $('sp-modal-artist'),
+                btnSpPrev: $('btn-sp-prev'), btnSpPlay: $('btn-sp-play'), btnSpNext: $('btn-sp-next'), btnSpDisconnect: $('btn-sp-disconnect'),
+                inputSpPlaylist: $('input-sp-playlist'), btnSpOpenApp: $('btn-sp-open-app'), btnSpToggleEmbed: $('btn-sp-toggle-embed'),
+                spEmbedWrap: $('sp-embed-wrap'), spEmbedIframe: $('sp-embed-iframe'),
+                spRedirectHint: $('sp-redirect-hint'), inputSpClientId: $('input-sp-client-id'), btnSpConnect: $('btn-sp-connect'),
+                presetPills: document.querySelectorAll('.preset-pill'),
                 lblSyncStatus: $('lbl-sync-status'), googleSignedOutBox: $('google-signed-out-box'), googleSignedInBox: $('google-signed-in-box'),
                 btnGoogleSignin: $('btn-google-signin'), btnGoogleSync: $('btn-google-sync'), btnGoogleSignout: $('btn-google-signout'),
                 acctAvatar: $('acct-avatar'), acctAvatarFallback: $('acct-avatar-fallback'), acctName: $('acct-name'), acctEmail: $('acct-email'), acctLastSync: $('acct-last-sync'),
@@ -1719,7 +2246,8 @@
 
         function syncBodyScrollLock() {
             const anyOpen = !el.drawerOverlay.classList.contains('hidden') || !el.modalOptions.classList.contains('hidden') ||
-                            !el.modalLibrary.classList.contains('hidden') || !el.modalStats.classList.contains('hidden') || !el.modalReset.classList.contains('hidden');
+                            !el.modalLibrary.classList.contains('hidden') || !el.modalStats.classList.contains('hidden') ||
+                            !el.modalSpotify.classList.contains('hidden') || !el.modalReset.classList.contains('hidden');
             document.body.classList.toggle('modal-open', anyOpen);
         }
 
@@ -1945,12 +2473,67 @@
             }
         }
 
+        function renderSpotifyUI() {
+            const sp = state.spotify;
+            const connected = Boolean(sp.accessToken && sp.tokenExpiresAt > Date.now());
+            el.btnOpenSpotify.classList.toggle('connected', connected);
+            el.spRemoteBox.classList.toggle('hidden', !connected);
+            el.spConnectBox.classList.toggle('hidden', connected);
+            el.spotifyMiniBar.classList.toggle('hidden', !connected);
+
+            if (el.spRedirectHint) el.spRedirectHint.textContent = getSpotifyRedirectUri();
+            if (el.inputSpPlaylist && document.activeElement !== el.inputSpPlaylist) el.inputSpPlaylist.value = sp.playlistUrl || '';
+            if (el.inputSpClientId && document.activeElement !== el.inputSpClientId) el.inputSpClientId.value = sp.clientId || '';
+
+            const track = sp.trackName || 'Tap Play in Spotify';
+            const artist = sp.artistName || 'Spotify Remote';
+            const playIcon = sp.isPlaying ? '❚❚' : '▶';
+            el.spMiniTrack.textContent = track;
+            el.spMiniArtist.textContent = artist;
+            el.btnSpMiniPlay.textContent = playIcon;
+            el.spModalTrack.textContent = track;
+            el.spModalArtist.textContent = artist;
+            el.btnSpPlay.textContent = sp.isPlaying ? '❚❚ Pause' : '▶ Play';
+
+            if (sp.albumArt) {
+                el.spMiniArt.src = sp.albumArt;
+                el.spModalArt.src = sp.albumArt;
+                el.spMiniArt.classList.remove('hidden');
+                el.spModalArt.classList.remove('hidden');
+            } else {
+                el.spMiniArt.classList.add('hidden');
+                el.spModalArt.classList.add('hidden');
+            }
+
+            const parsed = parseSpotifyResource(sp.playlistUrl);
+            if (sp.embedVisible && parsed) {
+                el.spEmbedWrap.classList.remove('hidden');
+                if (el.spEmbedIframe.getAttribute('src') !== parsed.embedUrl) {
+                    el.spEmbedIframe.setAttribute('src', parsed.embedUrl);
+                }
+                el.btnSpToggleEmbed.textContent = 'Hide Embed';
+            } else {
+                el.spEmbedWrap.classList.add('hidden');
+                el.btnSpToggleEmbed.textContent = 'Show Embed';
+            }
+        }
+
+        function renderPresetPills() {
+            const curIds = state.routine.map(r => r.exId).join(',');
+            el.presetPills.forEach(p => {
+                const pr = ROUTINE_PRESETS[p.dataset.preset];
+                p.classList.toggle('active', Boolean(pr && pr.ids.join(',') === curIds));
+            });
+        }
+
         function renderAll() {
             renderHeaderAndPhase();
             updateTimerRingAndDigits();
             renderSoundUI();
             renderRestPills();
             renderGoogleUI();
+            renderSpotifyUI();
+            renderPresetPills();
             renderRoutine();
         }
 
@@ -1979,7 +2562,7 @@
         function closeLibraryModal() { el.modalLibrary.classList.add('hidden'); state.swapTargetUid = null; syncBodyScrollLock(); }
 
         function renderLibraryModal() {
-            const cats = ['All', 'Warm-Up', 'Balance', 'Strength', 'Core', 'Back'];
+            const cats = ['All', 'Warm-Up', 'Balance', 'Strength', 'Core', 'Back', 'Knees & Ankles'];
             el.libCatTabs.innerHTML = '';
             cats.forEach(cat => {
                 const b = document.createElement('button'); b.type = 'button';
@@ -2159,6 +2742,40 @@
             el.drawerOverlay.addEventListener('click', e => { if (e.target === el.drawerOverlay) closeDrawer(); });
             el.btnGuideToggle.addEventListener('click', () => { state.guideOpen = !state.guideOpen; persistState(); renderHeaderAndPhase(); });
             el.btnTopStats.addEventListener('click', openStatsModal);
+            el.btnOpenSpotify.addEventListener('click', () => { renderSpotifyUI(); el.modalSpotify.classList.remove('hidden'); syncBodyScrollLock(); });
+            el.btnCloseSpotify.addEventListener('click', () => { el.modalSpotify.classList.add('hidden'); syncBodyScrollLock(); });
+            el.modalSpotify.addEventListener('click', e => { if (e.target === el.modalSpotify) { el.modalSpotify.classList.add('hidden'); syncBodyScrollLock(); } });
+            el.spMiniOpen.addEventListener('click', () => { renderSpotifyUI(); el.modalSpotify.classList.remove('hidden'); syncBodyScrollLock(); });
+            el.btnSpMiniPrev.addEventListener('click', () => spotifyCommand('prev'));
+            el.btnSpMiniPlay.addEventListener('click', () => spotifyCommand('toggle'));
+            el.btnSpMiniNext.addEventListener('click', () => spotifyCommand('next'));
+            el.btnSpPrev.addEventListener('click', () => spotifyCommand('prev'));
+            el.btnSpPlay.addEventListener('click', () => spotifyCommand('toggle'));
+            el.btnSpNext.addEventListener('click', () => spotifyCommand('next'));
+            el.btnSpOpenApp.addEventListener('click', () => {
+                const v = (el.inputSpPlaylist.value || '').trim();
+                if (v) { state.spotify.playlistUrl = v; persistSpotifyConfig(); }
+                openInSpotifyApp();
+            });
+            el.inputSpPlaylist.addEventListener('change', () => {
+                state.spotify.playlistUrl = (el.inputSpPlaylist.value || '').trim() || DEFAULT_SPOTIFY_PLAYLIST;
+                persistSpotifyConfig();
+                renderSpotifyUI();
+            });
+            el.btnSpToggleEmbed.addEventListener('click', () => {
+                const v = (el.inputSpPlaylist.value || '').trim();
+                if (v) { state.spotify.playlistUrl = v; persistSpotifyConfig(); }
+                if (!parseSpotifyResource(state.spotify.playlistUrl)) {
+                    showToast('Paste a valid Spotify playlist/track link');
+                    return;
+                }
+                state.spotify.embedVisible = !state.spotify.embedVisible;
+                renderSpotifyUI();
+            });
+            el.btnSpConnect.addEventListener('click', connectSpotifyRemote);
+            el.btnSpDisconnect.addEventListener('click', disconnectSpotifyRemote);
+            el.presetPills.forEach(p => p.addEventListener('click', () => applyRoutinePreset(p.dataset.preset)));
+
             el.btnPlayPause.addEventListener('click', togglePlayPause);
             el.btnPrev.addEventListener('click', stepBackPrev);
             el.btnSkip.addEventListener('click', skipCurrentPhase);
@@ -2171,29 +2788,29 @@
                 if (state.phase === 'COMPLETE' || state.phase === 'REST') return;
                 state.remainingMs = Math.max(1000, state.remainingMs - 5000);
                 if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
-                updateTimerRingAndDigits(); persistState();
+                updateTimerRingAndDigits(); persistState(); syncNativeTimerSchedule();
             });
             el.btnPlus5.addEventListener('click', () => {
                 if (state.phase === 'COMPLETE' || state.phase === 'REST') return;
                 state.remainingMs += 5000; state.totalMs = Math.max(state.totalMs, state.remainingMs);
                 if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
-                updateTimerRingAndDigits(); persistState();
+                updateTimerRingAndDigits(); persistState(); syncNativeTimerSchedule();
             });
             el.btnPlus15.addEventListener('click', () => {
                 if (state.phase !== 'REST') return;
                 state.remainingMs += 15000; state.totalMs = Math.max(state.totalMs, state.remainingMs);
                 if (state.isRunning) state.phaseEndTimestamp = Date.now() + state.remainingMs;
-                updateTimerRingAndDigits(); persistState();
+                updateTimerRingAndDigits(); persistState(); syncNativeTimerSchedule();
             });
 
             el.restPills.forEach(b => b.addEventListener('click', () => {
                 state.restSec = Number(b.dataset.rest) || 30;
                 if (state.phase === 'REST' && !state.isRunning) { state.totalMs = state.restSec * 1000; state.remainingMs = state.totalMs; }
-                persistState(); renderAll();
+                persistState(); renderAll(); syncNativeTimerSchedule();
             }));
 
-            el.btnSoundToggle.addEventListener('click', () => { unlockAudioEngine(); state.isMuted = !state.isMuted; persistState(); renderSoundUI(); });
-            el.volumeSlider.addEventListener('input', () => { state.volume = Math.max(0, Math.min(1, Number(el.volumeSlider.value) / 100)); renderSoundUI(); persistState(); });
+            el.btnSoundToggle.addEventListener('click', () => { unlockAudioEngine(); state.isMuted = !state.isMuted; persistState(); renderSoundUI(); syncNativeTimerSchedule(); });
+            el.volumeSlider.addEventListener('input', () => { state.volume = Math.max(0, Math.min(1, Number(el.volumeSlider.value) / 100)); renderSoundUI(); persistState(); syncNativeTimerSchedule(); });
             el.btnTestBeep.addEventListener('click', () => { unlockAudioEngine(); playCue('go', true); showToast('Beep (' + Math.round(state.volume * 100) + '%)'); });
             el.btnWarmup.addEventListener('click', startWarmUp);
 
@@ -2288,7 +2905,9 @@
             const onResume = () => {
                 if (document.visibilityState === 'visible') {
                     catchUpFromWallClock(false);
-                    if (state.isRunning) { startRafLoop(); requestWakeLock(); }
+                    if (state.isRunning) { startTicker(); requestWakeLock(); }
+                    syncNativeTimerSchedule();
+                    if (state.spotify.accessToken) refreshSpotifyPlayback();
                 }
             };
             document.addEventListener('visibilitychange', onResume);
@@ -2312,7 +2931,9 @@
             renderAll();
             configureAudioSession();
             registerServiceWorker();
-            if (state.isRunning) { startTicker(); requestWakeLock(); }
+            handleWebSpotifyCallback();
+            if (state.isRunning) { startTicker(); requestWakeLock(); syncNativeTimerSchedule(); }
+            if (state.spotify.accessToken) startSpotifyPolling();
             if (isNativeIOS()) {
                 postNative({ type: 'ready' });
             } else if (state.google.accessToken) {
@@ -2322,7 +2943,9 @@
 
         // Export small hook for automated testing
         window.__HS_DEBUG__ = {
-            state, getVariant, getNextWorkTarget, catchUpFromWallClock, mergeCloudPayload, advancePhase, logCompletedSet
+            state, EXERCISE_LIBRARY, ROUTINE_PRESETS, getVariant, getNextWorkTarget,
+            catchUpFromWallClock, mergeCloudPayload, advancePhase, logCompletedSet,
+            buildUpcomingPhases, parseSpotifyResource, applyRoutinePreset
         };
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

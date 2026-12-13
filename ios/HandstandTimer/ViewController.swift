@@ -12,6 +12,9 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 9/255, green: 9/255, blue: 11/255, alpha: 1)
 
+        // Ensure background scheduler singleton is initialized before first background transition
+        _ = BackgroundTimerScheduler.shared
+
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -29,7 +32,26 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         webView.scrollView.showsVerticalScrollIndicator = false
         view.addSubview(webView)
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppForeground),
+            name: UIApplication.willEnterForegroundNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAppForeground),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+
         loadBundledApp()
+    }
+
+    @objc private func handleAppForeground() {
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript("window.onNativeResume && window.onNativeResume();", completionHandler: nil)
+        }
     }
 
     private func loadBundledApp() {
@@ -58,28 +80,75 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             let volume = Float((body["volume"] as? Double) ?? 0.85)
             AudioCueEngine.shared.play(cue: cue, volume: volume)
 
+        case "syncTimerSchedule":
+            let isRunning = (body["isRunning"] as? Bool) ?? false
+            let volume = Float((body["volume"] as? Double) ?? 0.80)
+            let isMuted = (body["isMuted"] as? Bool) ?? false
+            let phases = (body["phases"] as? [[String: Any]]) ?? []
+            BackgroundTimerScheduler.shared.updateSchedule(
+                isRunning: isRunning,
+                volume: volume,
+                isMuted: isMuted,
+                rawPhases: phases
+            )
+
+        case "openExternalUrl":
+            let primaryStr = (body["url"] as? String) ?? ""
+            let fallbackStr = (body["fallback"] as? String) ?? ""
+            DispatchQueue.main.async {
+                if let url = URL(string: primaryStr), UIApplication.shared.canOpenURL(url) {
+                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                } else if let fb = URL(string: fallbackStr) {
+                    UIApplication.shared.open(fb, options: [:], completionHandler: nil)
+                }
+            }
+
         case "googleSignIn":
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 GoogleAuthManager.shared.signIn(from: self.view.window) { payload in
-                    self.sendGoogleAuthToJS(payload)
+                    self.sendCallbackToJS("onNativeGoogleAuth", payload)
                 }
             }
 
         case "googleRefreshToken":
             GoogleAuthManager.shared.refreshIfAvailable(silent: true) { [weak self] payload in
                 if let payload = payload {
-                    self?.sendGoogleAuthToJS(payload)
+                    self?.sendCallbackToJS("onNativeGoogleAuth", payload)
                 }
             }
 
         case "googleSignOut":
             GoogleAuthManager.shared.signOut()
 
+        case "spotifySignIn":
+            let clientId = (body["clientId"] as? String) ?? ""
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                SpotifyAuthManager.shared.signIn(clientId: clientId, from: self.view.window) { payload in
+                    self.sendCallbackToJS("onNativeSpotifyAuth", payload)
+                }
+            }
+
+        case "spotifyRefreshToken":
+            SpotifyAuthManager.shared.refreshIfAvailable(silent: true) { [weak self] payload in
+                if let payload = payload {
+                    self?.sendCallbackToJS("onNativeSpotifyAuth", payload)
+                }
+            }
+
+        case "spotifySignOut":
+            SpotifyAuthManager.shared.signOut()
+
         case "ready":
             GoogleAuthManager.shared.refreshIfAvailable(silent: true) { [weak self] payload in
                 if let payload = payload {
-                    self?.sendGoogleAuthToJS(payload)
+                    self?.sendCallbackToJS("onNativeGoogleAuth", payload)
+                }
+            }
+            SpotifyAuthManager.shared.refreshIfAvailable(silent: true) { [weak self] payload in
+                if let payload = payload {
+                    self?.sendCallbackToJS("onNativeSpotifyAuth", payload)
                 }
             }
 
@@ -88,11 +157,11 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
         }
     }
 
-    private func sendGoogleAuthToJS(_ payload: [String: Any]) {
+    private func sendCallbackToJS(_ fnName: String, _ payload: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let jsonString = String(data: data, encoding: .utf8) else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.webView.evaluateJavaScript("window.onNativeGoogleAuth && window.onNativeGoogleAuth(\(jsonString));", completionHandler: nil)
+            self?.webView.evaluateJavaScript("window.\(fnName) && window.\(fnName)(\(jsonString));", completionHandler: nil)
         }
     }
 }
