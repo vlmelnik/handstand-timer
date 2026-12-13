@@ -9,6 +9,7 @@ import UIKit
 final class SpotifyAuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = SpotifyAuthManager()
 
+    private let defaultClientId = "65520ef42aff4689ae29cbb5f9283c6a"
     private let callbackScheme = "handstandtimer"
     private let redirectURI = "handstandtimer://spotify-callback"
     private let scopes = "user-read-playback-state user-modify-playback-state user-read-currently-playing"
@@ -28,11 +29,8 @@ final class SpotifyAuthManager: NSObject, ASWebAuthenticationPresentationContext
     }
 
     func signIn(clientId: String, from window: UIWindow?, completion: @escaping ([String: Any]) -> Void) {
-        let trimmed = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            completion(["error": "missing_client_id"])
-            return
-        }
+        let raw = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw.isEmpty ? defaultClientId : raw
         UserDefaults.standard.set(trimmed, forKey: clientIdKey)
         self.presentationAnchorWindow = window
 

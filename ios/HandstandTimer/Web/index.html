@@ -758,14 +758,13 @@
                 </div>
             </div>
 
-            <!-- Optional Remote Control OAuth Setup -->
+            <!-- 1-Tap Spotify Remote Connect -->
             <div id="sp-connect-box" class="setting-block">
-                <div class="setting-label"><span>In-App Remote Control</span><span>Spotify API</span></div>
-                <p style="font-size:12px;color:var(--text-muted);margin:0 0 8px;line-height:1.4;">
-                    Control Spotify tracks right from the timer screen. Create a free app at <b>developer.spotify.com</b>, add Redirect URI <code id="sp-redirect-hint" style="color:var(--emerald-bright);font-size:11px;user-select:text;-webkit-user-select:text;"></code>, and paste its Client ID:
+                <div class="setting-label"><span>In-App Remote Control</span><span>Ready</span></div>
+                <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;line-height:1.4;">
+                    Connect your Spotify account to see the current track and control Play / Pause / Next / Prev right from the timer screen.
                 </p>
-                <input id="input-sp-client-id" type="text" class="text-input" placeholder="Spotify Client ID (32 chars)" style="margin-bottom:8px;">
-                <button id="btn-sp-connect" type="button" class="btn-sm emerald" style="width:100%;">Connect Spotify Remote</button>
+                <button id="btn-sp-connect" type="button" class="btn-spotify">♫ Connect Spotify Account</button>
             </div>
         </div>
     </div>
@@ -912,6 +911,7 @@
         const AUTH_TOKEN_KEY = 'hs_timer_google_token_v7';
         const SPOTIFY_CFG_KEY = 'hs_timer_spotify_cfg_v1';
         const SPOTIFY_TOKEN_KEY = 'hs_timer_spotify_token_v1';
+        const DEFAULT_SPOTIFY_CLIENT_ID = '65520ef42aff4689ae29cbb5f9283c6a';
         const DEFAULT_SPOTIFY_PLAYLIST = 'https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP';
 
         function buildDefaultRoutine() {
@@ -952,7 +952,7 @@
             },
             spotify: {
                 playlistUrl: DEFAULT_SPOTIFY_PLAYLIST,
-                clientId: '',
+                clientId: DEFAULT_SPOTIFY_CLIENT_ID,
                 accessToken: null,
                 tokenExpiresAt: 0,
                 embedVisible: false,
@@ -1612,11 +1612,7 @@
         }
 
         async function connectSpotifyRemote() {
-            const clientId = (el.inputSpClientId.value || state.spotify.clientId || '').trim();
-            if (!clientId) {
-                showToast('Paste a Spotify Client ID first');
-                return;
-            }
+            const clientId = (state.spotify.clientId || DEFAULT_SPOTIFY_CLIENT_ID).trim();
             state.spotify.clientId = clientId;
             persistSpotifyConfig();
             if (isNativeIOS()) {
@@ -2207,7 +2203,7 @@
                 btnSpPrev: $('btn-sp-prev'), btnSpPlay: $('btn-sp-play'), btnSpNext: $('btn-sp-next'), btnSpDisconnect: $('btn-sp-disconnect'),
                 inputSpPlaylist: $('input-sp-playlist'), btnSpOpenApp: $('btn-sp-open-app'), btnSpToggleEmbed: $('btn-sp-toggle-embed'),
                 spEmbedWrap: $('sp-embed-wrap'), spEmbedIframe: $('sp-embed-iframe'),
-                spRedirectHint: $('sp-redirect-hint'), inputSpClientId: $('input-sp-client-id'), btnSpConnect: $('btn-sp-connect'),
+                btnSpConnect: $('btn-sp-connect'),
                 presetPills: document.querySelectorAll('.preset-pill'),
                 lblSyncStatus: $('lbl-sync-status'), googleSignedOutBox: $('google-signed-out-box'), googleSignedInBox: $('google-signed-in-box'),
                 btnGoogleSignin: $('btn-google-signin'), btnGoogleSync: $('btn-google-sync'), btnGoogleSignout: $('btn-google-signout'),
@@ -2481,9 +2477,7 @@
             el.spConnectBox.classList.toggle('hidden', connected);
             el.spotifyMiniBar.classList.toggle('hidden', !connected);
 
-            if (el.spRedirectHint) el.spRedirectHint.textContent = getSpotifyRedirectUri();
             if (el.inputSpPlaylist && document.activeElement !== el.inputSpPlaylist) el.inputSpPlaylist.value = sp.playlistUrl || '';
-            if (el.inputSpClientId && document.activeElement !== el.inputSpClientId) el.inputSpClientId.value = sp.clientId || '';
 
             const track = sp.trackName || 'Tap Play in Spotify';
             const artist = sp.artistName || 'Spotify Remote';
