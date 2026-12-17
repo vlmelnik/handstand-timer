@@ -156,7 +156,7 @@ struct HandstandTimerLiveActivity: Widget {
 
         } dynamicIsland: { context in
             let accent = phaseAccent(context.state.phase)
-            DynamicIsland {
+            return DynamicIsland {
                 // Expanded Dynamic Island
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
