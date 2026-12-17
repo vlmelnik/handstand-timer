@@ -18,6 +18,7 @@ final class AudioCueEngine {
     private let queue = DispatchQueue(label: "com.vlmelnik.handstandtimer.audio")
     private var isConfigured = false
     private var keepAliveActive = false
+    private var lastCueTime: [String: CFAbsoluteTime] = [:]
 
     private init() {
         self.audioFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
@@ -211,12 +212,18 @@ final class AudioCueEngine {
         return buffer
     }
 
-    func play(cue: String, volume: Float, haptic: Bool = true) {
-        if haptic {
-            triggerHaptic(for: cue)
-        }
+    func play(cue: String, volume: Float, haptic: Bool = true, force: Bool = false) {
         queue.async { [weak self] in
             guard let self = self else { return }
+            let now = CFAbsoluteTimeGetCurrent()
+            if !force, let prev = self.lastCueTime[cue], (now - prev) < 0.38 {
+                return
+            }
+            self.lastCueTime[cue] = now
+
+            if haptic {
+                self.triggerHaptic(for: cue)
+            }
             self.configureSessionAndEngine()
             guard let buf = self.buffers[cue] ?? self.buffers["beepWork"] else { return }
             self.cuePlayer.volume = max(0.05, min(1.0, volume))

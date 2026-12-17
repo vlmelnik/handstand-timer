@@ -4,7 +4,8 @@ import Foundation
 import UIKit
 
 /// Native iOS Google OAuth 2.0 (PKCE) using ASWebAuthenticationSession.
-/// Works seamlessly inside LiveContainer without requiring Keychain entitlements or client_secret.
+/// Persists access token + refresh token in UserDefaults so sync happens silently
+/// without repeatedly prompting the consent screen.
 final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
     static let shared = GoogleAuthManager()
 
@@ -13,6 +14,9 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
     private var redirectURI: String { "\(callbackScheme):/oauth2redirect" }
     private let scopes = "https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email"
     private let refreshTokenKey = "hs_timer_google_refresh_token_v1"
+    private let accessTokenKey = "hs_timer_google_access_token_v2"
+    private let expiresAtKey = "hs_timer_google_expires_at_v2"
+    private let profileKey = "hs_timer_google_profile_v2"
 
     private var activeSession: ASWebAuthenticationSession?
     private weak var presentationAnchorWindow: UIWindow?
@@ -32,8 +36,10 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
         let challenge = generateCodeChallenge(from: verifier)
         let state = UUID().uuidString
 
+        let hasRefresh = !(UserDefaults.standard.string(forKey: refreshTokenKey) ?? "").isEmpty
+
         var comps = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
-        comps.queryItems = [
+        var items = [
             URLQueryItem(name: "client_id", value: iosClientId),
             URLQueryItem(name: "redirect_uri", value: redirectURI),
             URLQueryItem(name: "response_type", value: "code"),
@@ -41,9 +47,15 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "access_type", value: "offline"),
-            URLQueryItem(name: "prompt", value: "consent select_account"),
             URLQueryItem(name: "state", value: state)
         ]
+        // Only force consent when we have no refresh token yet; otherwise avoid re-showing the consent warning
+        if !hasRefresh {
+            items.append(URLQueryItem(name: "prompt", value: "consent"))
+        } else {
+            items.append(URLQueryItem(name: "prompt", value: "select_account"))
+        }
+        comps.queryItems = items
 
         guard let authURL = comps.url else {
             completion(["error": "invalid_url"])
@@ -58,8 +70,8 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
                 return
             }
             guard let url = callbackURL,
-                  let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-                  let code = items.first(where: { $0.name == "code" })?.value else {
+                  let qItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+                  let code = qItems.first(where: { $0.name == "code" })?.value else {
                 completion(["error": "no_code"])
                 return
             }
@@ -72,10 +84,30 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
     }
 
     func refreshIfAvailable(silent: Bool, completion: @escaping ([String: Any]?) -> Void) {
+        let nowMs = Date().timeIntervalSince1970 * 1000.0
+        // Reuse cached valid access token (>3 min left) without hitting the network
+        if let cachedToken = UserDefaults.standard.string(forKey: accessTokenKey),
+           !cachedToken.isEmpty {
+            let cachedExp = UserDefaults.standard.double(forKey: expiresAtKey)
+            if cachedExp > nowMs + 180_000 {
+                var payload: [String: Any] = [
+                    "accessToken": cachedToken,
+                    "expiresAt": cachedExp,
+                    "silent": silent
+                ]
+                if let cachedProfile = loadCachedProfile() {
+                    payload["profile"] = cachedProfile
+                }
+                completion(payload)
+                return
+            }
+        }
+
         guard let refreshToken = UserDefaults.standard.string(forKey: refreshTokenKey), !refreshToken.isEmpty else {
             completion(nil)
             return
         }
+
         var req = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -86,23 +118,40 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
         ]
         req.httpBody = formEncode(params)
 
-        URLSession.shared.dataTask(with: req) { [weak self] data, resp, _ in
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let accessToken = json["access_token"] as? String else {
+                // If refresh token was revoked/expired (e.g. Google Testing 7-day cap), clear it cleanly
+                if let data = data,
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let err = json["error"] as? String,
+                   err == "invalid_grant" {
+                    UserDefaults.standard.removeObject(forKey: self?.refreshTokenKey ?? "")
+                    UserDefaults.standard.removeObject(forKey: self?.accessTokenKey ?? "")
+                    UserDefaults.standard.removeObject(forKey: self?.expiresAtKey ?? "")
+                }
                 completion(nil)
                 return
             }
+
             let expiresIn = (json["expires_in"] as? Double) ?? 3500
             let expiresAt = (Date().timeIntervalSince1970 + expiresIn - 60) * 1000
+            UserDefaults.standard.set(accessToken, forKey: self.accessTokenKey)
+            UserDefaults.standard.set(expiresAt, forKey: self.expiresAtKey)
+
             self.fetchProfile(accessToken: accessToken) { profile in
+                let finalProfile = profile ?? self.loadCachedProfile()
+                if let finalProfile = finalProfile {
+                    self.saveCachedProfile(finalProfile)
+                }
                 var payload: [String: Any] = [
                     "accessToken": accessToken,
                     "expiresAt": expiresAt,
                     "silent": silent
                 ]
-                if let profile = profile { payload["profile"] = profile }
+                if let finalProfile = finalProfile { payload["profile"] = finalProfile }
                 completion(payload)
             }
         }.resume()
@@ -110,6 +159,23 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
 
     func signOut() {
         UserDefaults.standard.removeObject(forKey: refreshTokenKey)
+        UserDefaults.standard.removeObject(forKey: accessTokenKey)
+        UserDefaults.standard.removeObject(forKey: expiresAtKey)
+        UserDefaults.standard.removeObject(forKey: profileKey)
+    }
+
+    private func saveCachedProfile(_ profile: [String: Any]) {
+        if let data = try? JSONSerialization.data(withJSONObject: profile) {
+            UserDefaults.standard.set(data, forKey: profileKey)
+        }
+    }
+
+    private func loadCachedProfile() -> [String: Any]? {
+        guard let data = UserDefaults.standard.data(forKey: profileKey),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return dict
     }
 
     private func exchangeCode(code: String, verifier: String, completion: @escaping ([String: Any]) -> Void) {
@@ -138,7 +204,11 @@ final class GoogleAuthManager: NSObject, ASWebAuthenticationPresentationContextP
             }
             let expiresIn = (json["expires_in"] as? Double) ?? 3500
             let expiresAt = (Date().timeIntervalSince1970 + expiresIn - 60) * 1000
+            UserDefaults.standard.set(accessToken, forKey: self.accessTokenKey)
+            UserDefaults.standard.set(expiresAt, forKey: self.expiresAtKey)
+
             self.fetchProfile(accessToken: accessToken) { profile in
+                if let profile = profile { self.saveCachedProfile(profile) }
                 var payload: [String: Any] = [
                     "accessToken": accessToken,
                     "expiresAt": expiresAt,

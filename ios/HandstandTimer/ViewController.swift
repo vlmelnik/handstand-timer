@@ -10,7 +10,8 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 9/255, green: 9/255, blue: 11/255, alpha: 1)
+        // Midnight Slate default background to eliminate flash on launch
+        view.backgroundColor = UIColor(red: 11/255, green: 18/255, blue: 32/255, alpha: 1)
 
         // Ensure background scheduler singleton is initialized before first background transition
         _ = BackgroundTimerScheduler.shared
@@ -77,19 +78,43 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         case "playCue":
             let cue = (body["cue"] as? String) ?? "beepWork"
-            let volume = Float((body["volume"] as? Double) ?? 0.85)
+            let volume = (body["volume"] as? NSNumber)?.floatValue ?? 0.85
+            let lastBeepSec = (body["lastBeepSec"] as? NSNumber)?.intValue ?? -1
+            if lastBeepSec >= 1 && lastBeepSec <= 3 && (cue == "beepWork" || cue == "beepRest") {
+                BackgroundTimerScheduler.shared.recordForegroundBeep(sec: lastBeepSec)
+            }
             AudioCueEngine.shared.play(cue: cue, volume: volume)
 
         case "syncTimerSchedule":
             let isRunning = (body["isRunning"] as? Bool) ?? false
-            let volume = Float((body["volume"] as? Double) ?? 0.80)
+            let volume = (body["volume"] as? NSNumber)?.floatValue ?? 0.80
             let isMuted = (body["isMuted"] as? Bool) ?? false
+            let lastBeepSec = (body["lastBeepSec"] as? NSNumber)?.intValue ?? -1
             let phases = (body["phases"] as? [[String: Any]]) ?? []
             BackgroundTimerScheduler.shared.updateSchedule(
                 isRunning: isRunning,
                 volume: volume,
                 isMuted: isMuted,
+                lastBeepSec: lastBeepSec,
                 rawPhases: phases
+            )
+
+        case "syncLiveActivity":
+            let active = (body["active"] as? Bool) ?? false
+            let isRunning = (body["isRunning"] as? Bool) ?? false
+            let phase = (body["phase"] as? String) ?? "WORK"
+            let exerciseName = (body["exerciseName"] as? String) ?? "Handstand"
+            let setLabel = (body["setLabel"] as? String) ?? ""
+            let endTimestampMs = (body["endTimestampMs"] as? NSNumber)?.doubleValue ?? 0
+            let remainingSec = (body["remainingSec"] as? NSNumber)?.intValue ?? 0
+            LiveActivityManager.shared.sync(
+                active: active,
+                isRunning: isRunning,
+                phase: phase,
+                exerciseName: exerciseName,
+                setLabel: setLabel,
+                endTimestampMs: endTimestampMs,
+                remainingSec: remainingSec
             )
 
         case "openExternalUrl":
@@ -115,6 +140,8 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             GoogleAuthManager.shared.refreshIfAvailable(silent: true) { [weak self] payload in
                 if let payload = payload {
                     self?.sendCallbackToJS("onNativeGoogleAuth", payload)
+                } else {
+                    self?.sendCallbackToJS("onNativeGoogleAuth", ["error": "refresh_failed"])
                 }
             }
 

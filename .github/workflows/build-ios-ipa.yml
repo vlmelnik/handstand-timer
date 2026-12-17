@@ -61,10 +61,19 @@ jobs:
             echo "ERROR: UIBackgroundModes=audio missing in compiled Info.plist!"
             exit 1
           fi
+          if ! /usr/libexec/PlistBuddy -c "Print :NSSupportsLiveActivities" "$APP_PATH/Info.plist" | grep -qi "true"; then
+            echo "ERROR: NSSupportsLiveActivities=true missing in compiled Info.plist!"
+            exit 1
+          fi
+          if [ ! -d "$APP_PATH/PlugIns/HandstandTimerWidget.appex" ]; then
+            echo "ERROR: HandstandTimerWidget.appex missing inside PlugIns!"
+            ls -la "$APP_PATH"
+            exit 1
+          fi
           mkdir -p dist/Payload
           cp -R "$APP_PATH" dist/Payload/
-          # Remove any stale signature metadata so LiveContainer can sign/run cleanly
-          rm -rf dist/Payload/HandstandTimer.app/_CodeSignature
+          # Remove any stale signature metadata recursively so LiveContainer/SideStore can sign cleanly
+          find dist/Payload -name "_CodeSignature" -exec rm -rf {} +
           cd dist
           zip -r -9 ../HandstandTimer.ipa Payload
           cd ..

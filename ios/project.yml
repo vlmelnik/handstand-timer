@@ -8,8 +8,8 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1,2"
-    MARKETING_VERSION: "1.1.1"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "4"
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGN_IDENTITY: ""
@@ -28,6 +28,9 @@ targets:
       - path: HandstandTimer/Web
         type: folder
         buildPhase: resources
+    dependencies:
+      - target: HandstandTimerWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vlmelnik.handstandtimer
@@ -36,3 +39,22 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: HandstandTimer/Info.plist
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+
+  HandstandTimerWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: HandstandTimerWidget
+        excludes:
+          - "Info.plist"
+      - path: HandstandTimer/HandstandActivityAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vlmelnik.handstandtimer.widget
+        PRODUCT_NAME: HandstandTimerWidget
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: HandstandTimerWidget/Info.plist
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"

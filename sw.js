@@ -1,4 +1,4 @@
-const CACHE_NAME = 'handstand-timer-v4';
+const CACHE_NAME = 'handstand-timer-v5';
 const ASSETS = [
   './',
   './index.html',
