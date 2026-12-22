@@ -2,47 +2,67 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-// MARK: - Handstand Mini Silhouette Icon
-struct HandstandGlyph: View {
+// MARK: - Exercise icon (same drawings as in the app, see ExerciseIcons.generated.swift)
+struct ExerciseGlyph: View {
+    let iconKey: String
     let color: Color
-    var size: CGFloat = 18
+    let size: CGFloat
+
+    private struct Mark {
+        let role: Character
+        let points: [CGPoint]
+        let radius: CGFloat
+    }
+
+    private var marks: [Mark] {
+        let source = ExerciseIcons.shapes[iconKey] ?? ExerciseIcons.shapes["wallHs"] ?? ""
+        return source.split(separator: ";").compactMap { part in
+            guard let role = part.first else { return nil }
+            // Direction arrows turn into blobs at island size
+            if role == "d" && size < 28 { return nil }
+            let numbers = part.dropFirst(2)
+                .split(whereSeparator: { $0 == " " || $0 == "," })
+                .compactMap { Double($0) }
+            guard numbers.count >= 2 else { return nil }
+            if role == "o" || role == "c" {
+                guard numbers.count == 3 else { return nil }
+                return Mark(role: role, points: [CGPoint(x: numbers[0], y: numbers[1])], radius: CGFloat(numbers[2]))
+            }
+            let points = stride(from: 0, to: numbers.count - 1, by: 2).map { CGPoint(x: numbers[$0], y: numbers[$0 + 1]) }
+            return Mark(role: role, points: points, radius: 0)
+        }
+    }
 
     var body: some View {
-        Canvas { ctx, sz in
-            let w = sz.width
-            let h = sz.height
-            let stroke = StrokeStyle(lineWidth: max(1.6, w * 0.13), lineCap: .round, lineJoin: .round)
+        Canvas { ctx, canvas in
+            let marks = self.marks
+            let xs = marks.flatMap { m in m.points.flatMap { [$0.x - m.radius, $0.x + m.radius] } }
+            let ys = marks.flatMap { m in m.points.flatMap { [$0.y - m.radius, $0.y + m.radius] } }
+            guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return }
+            let line = max(1.7, canvas.width * 0.085)
+            let scale = min((canvas.width - line) / max(1, maxX - minX), (canvas.height - line) / max(1, maxY - minY))
+            let dx = (canvas.width - (maxX - minX) * scale) / 2 - minX * scale
+            let dy = (canvas.height - (maxY - minY) * scale) / 2 - minY * scale
+            func place(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * scale + dx, y: p.y * scale + dy) }
 
-            // Ground / hands base line
-            var base = Path()
-            base.move(to: CGPoint(x: w * 0.24, y: h * 0.90))
-            base.addLine(to: CGPoint(x: w * 0.76, y: h * 0.90))
-            ctx.stroke(base, with: .color(color.opacity(0.45)), style: StrokeStyle(lineWidth: max(1.2, w * 0.09), lineCap: .round))
-
-            // Vertical inverted body: hands -> torso -> legs straight up
-            var bodyPath = Path()
-            // Left arm
-            bodyPath.move(to: CGPoint(x: w * 0.36, y: h * 0.87))
-            bodyPath.addLine(to: CGPoint(x: w * 0.43, y: h * 0.59))
-            // Right arm
-            bodyPath.move(to: CGPoint(x: w * 0.64, y: h * 0.87))
-            bodyPath.addLine(to: CGPoint(x: w * 0.57, y: h * 0.59))
-            // Shoulders & torso
-            bodyPath.move(to: CGPoint(x: w * 0.42, y: h * 0.59))
-            bodyPath.addLine(to: CGPoint(x: w * 0.58, y: h * 0.59))
-            bodyPath.move(to: CGPoint(x: w * 0.50, y: h * 0.59))
-            bodyPath.addLine(to: CGPoint(x: w * 0.50, y: h * 0.36))
-            // Straight legs up with slight athletic V
-            bodyPath.move(to: CGPoint(x: w * 0.50, y: h * 0.36))
-            bodyPath.addLine(to: CGPoint(x: w * 0.44, y: h * 0.10))
-            bodyPath.move(to: CGPoint(x: w * 0.50, y: h * 0.36))
-            bodyPath.addLine(to: CGPoint(x: w * 0.56, y: h * 0.10))
-            ctx.stroke(bodyPath, with: .color(color), style: stroke)
-
-            // Head between arms
-            let headR = w * 0.105
-            let headRect = CGRect(x: w * 0.50 - headR, y: h * 0.66 - headR, width: headR * 2, height: headR * 2)
-            ctx.fill(Path(ellipseIn: headRect), with: .color(color))
+            for mark in marks {
+                if mark.role == "o" || mark.role == "c" {
+                    let c = place(mark.points[0])
+                    let r = mark.role == "o" ? max(line * 0.95, mark.radius * scale) : mark.radius * scale
+                    let circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+                    if mark.role == "o" { ctx.fill(circle, with: .color(color)) }
+                    else { ctx.stroke(circle, with: .color(color), lineWidth: line) }
+                    continue
+                }
+                var path = Path()
+                path.addLines(mark.points.map(place))
+                let isProp = mark.role == "p"
+                ctx.stroke(
+                    path,
+                    with: .color(isProp ? .white.opacity(0.4) : (mark.role == "d" ? .white : color)),
+                    style: StrokeStyle(lineWidth: isProp ? line * 0.7 : line, lineCap: .round, lineJoin: .round)
+                )
+            }
         }
         .frame(width: size, height: size)
     }
@@ -117,7 +137,7 @@ struct HandstandTimerLiveActivity: Widget {
                                 .strokeBorder(accent.opacity(0.55), lineWidth: 1.2)
                         )
                         .frame(width: 42, height: 42)
-                    HandstandGlyph(color: accent, size: 24)
+                    ExerciseGlyph(iconKey: context.state.iconKey, color: accent, size: 32)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -131,7 +151,7 @@ struct HandstandTimerLiveActivity: Widget {
                             .background(accent.opacity(0.16), in: Capsule())
 
                         if !context.state.setLabel.isEmpty {
-                            Text(context.state.setLabel)
+                            Text("Set " + context.state.setLabel)
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(.white.opacity(0.65))
                         }
@@ -165,7 +185,7 @@ struct HandstandTimerLiveActivity: Widget {
                                 .fill(accent.opacity(0.20))
                                 .overlay(Circle().strokeBorder(accent.opacity(0.65), lineWidth: 1.2))
                                 .frame(width: 30, height: 30)
-                            HandstandGlyph(color: accent, size: 18)
+                            ExerciseGlyph(iconKey: context.state.iconKey, color: accent, size: 20)
                         }
                         Text(phaseLabel(context.state.phase))
                             .font(.system(size: 11, weight: .heavy, design: .rounded))
@@ -196,26 +216,30 @@ struct HandstandTimerLiveActivity: Widget {
                     .padding(.bottom, 4)
                 }
             } compactLeading: {
-                // Left side of Dynamic Island: small handstand icon with colored ring
-                ZStack {
-                    Circle()
-                        .fill(accent.opacity(0.22))
-                        .overlay(Circle().strokeBorder(accent.opacity(0.85), lineWidth: 1.1))
-                        .frame(width: 22, height: 22)
-                    HandstandGlyph(color: accent, size: 13)
+                // Seconds first, exercise icon to their right
+                HStack(spacing: 3) {
+                    LiveCountdownText(state: context.state, fontSize: 12.5)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: 29, alignment: .trailing)
+                    ExerciseGlyph(iconKey: context.state.iconKey, color: accent, size: 19)
                 }
-                .padding(.leading, 2)
             } compactTrailing: {
-                // Right side of Dynamic Island: live countdown timer in green (WORK) / blue (REST)
-                LiveCountdownText(state: context.state, fontSize: 13)
-                    .frame(maxWidth: 46, alignment: .trailing)
-                    .padding(.trailing, 2)
+                Text(context.state.setLabel)
+                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             } minimal: {
-                ZStack {
-                    Circle()
-                        .fill(accent.opacity(0.22))
-                        .frame(width: 22, height: 22)
-                    HandstandGlyph(color: accent, size: 13)
+                // Shown whenever another app (Spotify) is in the island too, so it needs the seconds as well
+                VStack(spacing: 0) {
+                    ExerciseGlyph(iconKey: context.state.iconKey, color: accent, size: 17)
+                    LiveCountdownText(state: context.state, fontSize: 10.5)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 30)
                 }
             }
             // Colored outline glow around the Dynamic Island pill (green for WORK, sky blue for REST)

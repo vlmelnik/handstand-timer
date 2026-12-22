@@ -15,7 +15,7 @@
     <style>
         :root {
             --bg-base: #0a0d16;
-            --surface: rgba(17, 21, 33, 0.86);
+            --surface: #121827;
             --surface-solid: #111521;
             --surface-2: rgba(27, 33, 50, 0.88);
             --surface-3: #262e45;
@@ -41,8 +41,6 @@
             --phase-color: var(--emerald);
             --phase-glow: var(--emerald-glow);
             --phase-tint: rgba(16, 185, 129, 0.06);
-            --wave-color: #34d399;
-            --wave-color-2: #6ee7b7;
             --radius-md: 16px;
         }
 
@@ -112,6 +110,13 @@
         }
         body.is-paused #ambient-bg { opacity: 0.72; }
 
+        .status-scrim {
+            position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 40; pointer-events: none;
+            background: linear-gradient(180deg, rgba(8, 11, 19, 0.94) 60%, rgba(8, 11, 19, 0));
+            opacity: 0; transition: opacity 0.2s ease;
+        }
+        body.is-scrolled .status-scrim { opacity: 1; }
+
         .app-shell { position: relative; z-index: 1; width: 100%; max-width: 720px; margin: 0 auto; }
 
         .hero-screen {
@@ -126,14 +131,13 @@
         .pill-btn {
             display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
             border-radius: 999px; background: rgba(18, 24, 38, 0.72); border: 1px solid var(--border-strong);
-            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
             box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
             font-size: 13px; font-weight: 600; color: var(--text);
             transition: transform 0.12s ease, border-color 0.2s ease, color 0.2s ease;
         }
         .pill-btn:active { transform: scale(0.95); }
         .pill-btn.active { border-color: var(--phase-color); color: var(--phase-color); }
-        .pill-btn.spotify-pill { padding: 0 10px; color: var(--spotify); border-color: rgba(30, 215, 96, 0.35); }
+        .pill-btn.spotify-pill { width: 34px; padding: 0; justify-content: center; color: var(--spotify); border-color: rgba(30, 215, 96, 0.35); }
         .pill-btn.spotify-pill.connected { background: rgba(30, 215, 96, 0.14); border-color: rgba(30, 215, 96, 0.55); }
 
         .status-chip {
@@ -156,23 +160,15 @@
             touch-action: manipulation;
         }
 
-        .stadium-svg {
-            position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
-        }
-        .stadium-fill { fill: var(--phase-tint); transition: fill 0.4s ease; }
-        .stadium-track { fill: none; stroke: rgba(255, 255, 255, 0.095); stroke-width: 7; }
-        .stadium-progress {
-            fill: none; stroke: var(--phase-color); stroke-width: 7.5; stroke-linecap: round;
-            filter: drop-shadow(0 0 12px var(--phase-glow));
-            transition: stroke 0.3s ease;
-        }
+        /* The ring is a canvas: WebKit re-rasterised the old full-size SVG (with a drop-shadow filter)
+           on every frame and dropped tiles of the ring and the routine cards while scrolling. */
+        .ring-canvas { position: absolute; left: -10px; top: -10px; pointer-events: none; }
 
         /* Double-tap track skip visual feedback flash */
         .tap-feedback {
             position: absolute; top: 50%; transform: translateY(-50%) scale(0.92);
             padding: 8px 14px; border-radius: 999px;
             background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.2);
-            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
             font-size: 12px; font-weight: 800; color: #fff;
             display: inline-flex; align-items: center; gap: 6px;
             opacity: 0; pointer-events: none; z-index: 15;
@@ -206,18 +202,15 @@
         .exercise-title { margin: 0; font-size: clamp(1.25rem, 5.2vw, 1.85rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.12; }
         .exercise-sub { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
 
-        .guide-card {
-            width: 100%; max-width: 370px; display: flex; align-items: center; gap: 10px; padding: 8px 11px;
-            border-radius: 14px; background: rgba(12, 18, 32, 0.86); border: 1px solid var(--border-strong);
-            margin-top: 4px;
-        }
+        /* Guide: illustration sits directly on the timer surface in the phase colour, no box in a box */
+        .guide-card { width: 100%; max-width: 372px; display: flex; align-items: center; gap: 14px; margin-top: 8px; }
         .guide-svg-wrap {
-            width: 54px; height: 42px; flex-shrink: 0; border-radius: 9px; background: rgba(7, 10, 18, 0.8);
-            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; padding: 3px;
+            width: 128px; height: 90px; flex-shrink: 0; color: var(--phase-color);
+            background: radial-gradient(closest-side, var(--phase-glow), transparent);
         }
         .guide-text { flex: 1; min-width: 0; text-align: left; }
-        .guide-label { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--phase-color); margin-bottom: 2px; }
-        .guide-cue { font-size: 11.5px; line-height: 1.3; color: var(--text); margin: 0; }
+        .guide-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--phase-color); margin-bottom: 4px; }
+        .guide-cue { font-size: 13.5px; line-height: 1.38; font-weight: 500; color: rgba(248, 250, 252, 0.88); margin: 0; }
 
         .timer-readout {
             flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -256,49 +249,31 @@
         /* Cohesive Spotify Player Pill (matching Stadium Ring aesthetics) */
         .spotify-card {
             width: 100%; max-width: 460px; flex-shrink: 0;
-            display: flex; align-items: center; gap: 10px; padding: 8px 11px;
-            border-radius: 20px; background: rgba(16, 22, 36, 0.74);
+            position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 12px;
+            border-radius: 22px; background: #101726;
             border: 1px solid rgba(255, 255, 255, 0.12);
-            backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.28);
         }
         .sp-art-wrap {
-            width: 38px; height: 38px; border-radius: 11px; overflow: hidden; flex-shrink: 0;
+            position: relative; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
             background: linear-gradient(135deg, rgba(52,211,153,0.35), rgba(56,189,248,0.35));
             border: 1px solid rgba(255,255,255,0.12);
             display: flex; align-items: center; justify-content: center; color: #fff;
         }
         .sp-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .sp-mid {
-            flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+            position: relative; flex: 1; min-width: 0; cursor: pointer;
         }
-        .sp-meta { min-width: 0; flex: 1; }
-        .sp-track { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .sp-artist { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+        .sp-meta { min-width: 0; text-shadow: 0 1px 3px #101726, 0 0 8px #101726; }
+        .sp-track { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sp-artist { font-size: 12px; color: #b6c2d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
-        /* Animated Music Waveform ("волны музыки") tinted to album art / accent */
-        .sp-wave {
-            display: flex; align-items: flex-end; gap: 2.5px; height: 16px; padding: 0 3px; flex-shrink: 0;
-        }
-        .sp-wave span {
-            width: 2.6px; border-radius: 999px; background: var(--wave-color);
-            height: 5px; transition: height 0.2s ease, background 0.35s ease;
-        }
-        .sp-wave span:nth-child(even) { background: var(--wave-color-2); }
-        .sp-wave.playing span { animation: waveBounce 0.95s ease-in-out infinite alternate; }
-        .sp-wave.playing span:nth-child(1) { animation-delay: 0.00s; animation-duration: 0.72s; }
-        .sp-wave.playing span:nth-child(2) { animation-delay: 0.18s; animation-duration: 0.90s; }
-        .sp-wave.playing span:nth-child(3) { animation-delay: 0.34s; animation-duration: 0.65s; }
-        .sp-wave.playing span:nth-child(4) { animation-delay: 0.12s; animation-duration: 0.84s; }
-        .sp-wave.playing span:nth-child(5) { animation-delay: 0.28s; animation-duration: 0.76s; }
-        @keyframes waveBounce {
-            0% { height: 4px; opacity: 0.65; }
-            100% { height: 16px; opacity: 1; }
-        }
+        /* Music wave: centred behind the text and buttons, coloured from the album art */
+        .sp-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-        .sp-ctrls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .sp-ctrls { position: relative; display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
         .sp-btn {
-            width: 31px; height: 31px; border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+            width: 31px; height: 31px; border-radius: 50%; background: #263044;
             display: flex; align-items: center; justify-content: center; color: #f8fafc;
             transition: transform 0.1s ease, background 0.15s ease;
         }
@@ -345,7 +320,6 @@
         .routine-card {
             display: flex; align-items: center; gap: 11px; padding: 10px 10px 10px 11px;
             border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border);
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             transition: border-color 0.2s ease, opacity 0.2s ease, background 0.2s ease;
         }
         .routine-card.is-current { border-color: var(--phase-color); background: rgba(20, 29, 48, 0.92); }
@@ -393,7 +367,6 @@
             position: fixed; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom));
             max-width: 680px; margin: 0 auto; z-index: 45;
             background: rgba(15, 22, 38, 0.96); border: 1px solid rgba(56, 189, 248, 0.45);
-            backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
             border-radius: 20px; padding: 12px 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
         }
         .bulk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 12.5px; font-weight: 800; color: var(--sky-bright); }
@@ -409,8 +382,7 @@
 
         /* Modals & Drawers */
         .drawer-overlay, .modal-overlay {
-            position: fixed; inset: 0; background: rgba(2, 6, 16, 0.74);
-            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 50;
+            position: fixed; inset: 0; background: rgba(2, 6, 16, 0.82); z-index: 50;
             display: flex; justify-content: center;
         }
         .drawer-overlay { align-items: flex-start; }
@@ -590,6 +562,7 @@
 </head>
 <body data-phase="WORK" data-theme="midnight" class="is-paused">
     <div id="ambient-bg" aria-hidden="true"></div>
+    <div class="status-scrim" aria-hidden="true"></div>
 
     <!-- Settings Drawer -->
     <div id="drawer-overlay" class="drawer-overlay hidden" role="dialog" aria-modal="true">
@@ -701,7 +674,7 @@
                     <span id="pill-sync" class="status-chip syncing hidden">SYNCING</span>
                     <span id="pill-mute" class="status-chip muted hidden">MUTED</span>
                     <button id="btn-open-spotify" type="button" class="pill-btn spotify-pill" aria-label="Spotify">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.6 14.4a.75.75 0 0 1-1.03.25c-2.82-1.72-6.37-2.11-10.55-1.15a.75.75 0 1 1-.33-1.46c4.57-1.05 8.5-.6 11.66 1.33a.75.75 0 0 1 .25 1.03zm1.22-2.73a.94.94 0 0 1-1.29.31c-3.23-1.99-8.15-2.56-11.97-1.4a.94.94 0 0 1-.55-1.8c4.37-1.33 9.79-.69 13.5 1.6a.94.94 0 0 1 .31 1.29zm.1-2.85C14.05 8.52 7.67 8.31 3.97 9.43a1.12 1.12 0 0 1-.65-2.14c4.24-1.29 11.29-1.04 15.74 1.6a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
                     </button>
                     <button id="btn-top-stats" type="button" class="pill-btn">Stats</button>
                 </div>
@@ -709,11 +682,7 @@
 
             <div class="timer-stage">
                 <div id="stadium-wrap" class="stadium-wrap">
-                    <svg id="stadium-svg" class="stadium-svg" aria-hidden="true">
-                        <path id="stadium-fill" class="stadium-fill"></path>
-                        <path id="stadium-track" class="stadium-track"></path>
-                        <path id="ring-progress" class="stadium-progress"></path>
-                    </svg>
+                    <canvas id="ring-canvas" class="ring-canvas" aria-hidden="true"></canvas>
 
                     <div id="tap-fb-left" class="tap-feedback left" aria-hidden="true">
                         <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
@@ -761,6 +730,7 @@
 
                 <!-- Cohesive Integrated Spotify Player Card -->
                 <div id="spotify-mini-bar" class="spotify-card hidden">
+                    <canvas id="sp-mini-wave" class="sp-wave" aria-hidden="true"></canvas>
                     <div id="sp-mini-art-wrap" class="sp-art-wrap">
                         <img id="sp-mini-art" class="hidden" alt="" crossorigin="anonymous">
                         <svg id="sp-mini-art-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
@@ -769,9 +739,6 @@
                         <div class="sp-meta">
                             <div id="sp-mini-track" class="sp-track">Spotify Ready</div>
                             <div id="sp-mini-artist" class="sp-artist">Tap to open player</div>
-                        </div>
-                        <div id="sp-mini-wave" class="sp-wave" aria-hidden="true">
-                            <span></span><span></span><span></span><span></span><span></span>
                         </div>
                     </div>
                     <div class="sp-ctrls">
@@ -1078,7 +1045,7 @@
         <div class="modal-card">
             <div class="modal-head">
                 <h3 class="modal-title" style="display:flex;align-items:center;gap:8px;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#1ed760"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.6 14.4a.75.75 0 0 1-1.03.25c-2.82-1.72-6.37-2.11-10.55-1.15a.75.75 0 1 1-.33-1.46c4.57-1.05 8.5-.6 11.66 1.33a.75.75 0 0 1 .25 1.03zm1.22-2.73a.94.94 0 0 1-1.29.31c-3.23-1.99-8.15-2.56-11.97-1.4a.94.94 0 0 1-.55-1.8c4.37-1.33 9.79-.69 13.5 1.6a.94.94 0 0 1 .31 1.29zm.1-2.85C14.05 8.52 7.67 8.31 3.97 9.43a1.12 1.12 0 0 1-.65-2.14c4.24-1.29 11.29-1.04 15.74 1.6a1.12 1.12 0 0 1-1.14 1.93z"/></svg>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="#1ed760"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
                     Spotify Player
                 </h3>
                 <button id="btn-close-spotify" type="button" class="icon-close">✕</button>
@@ -1090,7 +1057,7 @@
                     <span style="color:#1ed760;">Connected</span>
                 </div>
                 <div class="account-card" style="margin-bottom:10px;">
-                    <img id="sp-modal-art" class="account-avatar hidden" style="border-radius:9px;" alt="">
+                    <img id="sp-modal-art" crossorigin="anonymous" class="account-avatar hidden" style="border-radius:9px;" alt="">
                     <div class="account-info">
                         <div id="sp-modal-track" class="account-name">Start music in Spotify</div>
                         <div id="sp-modal-artist" class="account-email">Double-tap left/right on timer to skip tracks</div>
@@ -1166,7 +1133,7 @@
             wristPrep: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="24" cy="21" r="4.5" fill="#c084fc"/><path d="M27 26 L50 28 L52 46 M31 27 L27 46 M52 46 L63 46" stroke="#c084fc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 46 L33 46" stroke="#e9d5ff" stroke-width="2.4" stroke-linecap="round"/></svg>',
             plankRot: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="23" cy="22" r="4.5" fill="#34d399"/><path d="M26 27 L58 46 M31 29 L29 46" stroke="#34d399" stroke-width="3.2" stroke-linecap="round"/><path d="M32 28 L44 10" stroke="#6ee7b7" stroke-width="3" stroke-linecap="round"/><path d="M40 12 A10 10 0 0 1 50 18" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 2"/></svg>',
             wallHs: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<line x1="58" y1="6" x2="58" y2="48" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/><circle cx="43" cy="36" r="4.2" fill="#34d399"/><path d="M43 47 L43 29 L48 9 L55 9" stroke="#34d399" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-            superman: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="25" cy="28" r="4.2" fill="#34d399"/><path d="M11 21 L26 33 Q41 43 56 35 L70 25" stroke="#34d399" stroke-width="3.4" stroke-linecap="round"/></svg>',
+            superman: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="25" cy="28" r="4.2" fill="#34d399"/><path d="M11 21 L26 33 Q41 43 56 35 L70 25" stroke="#34d399" stroke-width="3.4" stroke-linecap="round"/><path d="M41 28 L41 12 M35 18 L41 12 L47 18" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
             pikeTaps: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="27" cy="31" r="4.2" fill="#34d399"/><path d="M21 47 L31 24 L43 14 L61 47" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M31 24 L37 31" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/></svg>',
             frog: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="24" cy="29" r="4.5" fill="#34d399"/><path d="M34 47 L35 32 L52 24 L46 37 L58 37" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
             pikePush: '<svg viewBox="0 0 80 56" width="100%" height="100%" fill="none">' + F + '<circle cx="22" cy="39" r="4.2" fill="#34d399"/><path d="M29 47 L32 33 L45 14 L63 47" stroke="#34d399" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -1203,7 +1170,7 @@
             { id: 'pike_pushups', name: 'Pike Push Ups', category: 'Strength', sets: 3, workSec: 30, restSec: 30, svgKey: 'pikePush', cue: 'Lower head forward of hands to form a tripod, then press straight back up.' },
             { id: 'hollow_body_hold', name: 'Hollow Body Hold', category: 'Core', sets: 3, workSec: 25, restSec: 30, svgKey: 'hollow', cue: 'Glue your lower back flat to the floor and reach arms overhead by your ears.' },
             { id: 'lsit_hold', name: 'L-Sit Hold', category: 'Core', sets: 3, workSec: 15, restSec: 30, svgKey: 'lsit', cue: 'Depress shoulders down away from ears and lock elbows completely straight.' },
-            { id: 'seated_leg_lifts', name: 'Seated Pike Leg Lifts', category: 'Core', sets: 3, workSec: 25, restSec: 30, svgKey: 'legLifts', cue: 'Sit tall with hands by knees, lock knees straight, and lift heels off the floor with core compression.' },
+            { id: 'seated_leg_lifts', name: 'Seated Leg Lifts (L-Sit Prep)', category: 'Core', sets: 3, workSec: 25, restSec: 30, svgKey: 'legLifts', cue: 'Sit with straight legs, palms on the floor beside your thighs. Lift both legs without leaning back.' },
             { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', sets: 3, workSec: 25, restSec: 35, svgKey: 'hangingLegs', cue: 'Engage lats to stop swinging and raise straight legs smoothly toward the bar.' },
             { id: 'scapular_pushups', name: 'Scapular Push Ups', category: 'Warm-Up', sets: 3, workSec: 30, restSec: 25, svgKey: 'scapPush', cue: 'Keep elbows locked straight; protract and retract shoulder blades smoothly.' },
             { id: 'wall_kickups', name: 'Controlled Wall Kick-Ups', category: 'Balance', sets: 3, workSec: 30, restSec: 35, svgKey: 'kickUp', cue: 'Kick softly so heels barely kiss the wall; keep arms locked before takeoff.' },
@@ -1233,7 +1200,7 @@
             { exId: 'frog_stand', sets: 3, workSec: 20, restSec: 30 },
             { exId: 'pike_pushups', sets: 3, workSec: 30, restSec: 30 },
             { exId: 'hollow_body_hold', sets: 3, workSec: 25, restSec: 30 },
-            { exId: 'lsit_hold', sets: 3, workSec: 15, restSec: 30 }
+            { exId: 'seated_leg_lifts', sets: 3, workSec: 25, restSec: 30 }
         ];
 
         function buildDefaultWorkouts() {
@@ -1271,14 +1238,34 @@
             ];
         }
 
+        // Schema 3: the base set ends with seated leg lifts instead of the L-sit. Runs once per stored copy
+        // (local and cloud) and leaves workoutsUpdatedAt alone, so it never beats a real edit from another device.
+        const DATA_VERSION = 3;
+        function migrateWorkouts(workouts, version) {
+            if (!Array.isArray(workouts) || (version || 0) >= DATA_VERSION) return workouts;
+            const base = workouts.find(w => w.id === 'wk_base');
+            if (base && !base.items.some(i => i.exId === 'seated_leg_lifts')) {
+                base.items.filter(i => i.exId === 'lsit_hold').forEach(i => {
+                    i.exId = 'seated_leg_lifts';
+                    if (i.workSec === 15) i.workSec = 25;
+                });
+            }
+            return workouts;
+        }
+
         function getAllExercises() {
             return BUILTIN_EXERCISES.concat(state.customExercises || []);
         }
         function getExerciseDef(exId) {
             return getAllExercises().find(e => e.id === exId) || BUILTIN_EXERCISES[0];
         }
+        function iconKeyOf(def) { return SVGS[def.svgKey] ? def.svgKey : 'custom'; }
         function getExerciseSvg(def) {
             return SVGS[def.svgKey] || SVGS.custom;
+        }
+        // Body in the current phase colour, moving limb in white
+        function tintSvg(svg) {
+            return svg.replace(/#34d399|#c084fc|#38bdf8/g, 'currentColor').replace(/#6ee7b7|#e9d5ff|#7dd3fc/g, '#f8fafc');
         }
         function formatDuration(sec) {
             const s = Math.max(0, Math.round(sec || 0));
@@ -1350,8 +1337,7 @@
                 artistName: '',
                 albumArt: '',
                 isPlaying: false,
-                waveColor: '#34d399',
-                waveColor2: '#6ee7b7'
+                wavePalette: ['#e2e8f0', '#94a3b8']
             }
         };
 
@@ -1385,6 +1371,7 @@
 
         function persistState() {
             safeLocalSet(STORAGE_KEY, JSON.stringify({
+                version: DATA_VERSION,
                 savedWorkouts: state.savedWorkouts,
                 activeWorkoutId: state.activeWorkoutId,
                 customExercises: state.customExercises,
@@ -1505,7 +1492,7 @@
                 }
                 if (Array.isArray(s.customExercises)) state.customExercises = s.customExercises;
                 if (Array.isArray(s.savedWorkouts) && s.savedWorkouts.length) {
-                    state.savedWorkouts = s.savedWorkouts;
+                    state.savedWorkouts = migrateWorkouts(s.savedWorkouts, s.version);
                 }
                 if (s.activeWorkoutId && state.savedWorkouts.some(w => w.id === s.activeWorkoutId)) {
                     state.activeWorkoutId = s.activeWorkoutId;
@@ -1527,6 +1514,8 @@
                 state.phaseEndTimestamp = typeof s.phaseEndTimestamp === 'number' ? s.phaseEndTimestamp : null;
                 if (s.currentSessionId) state.currentSessionId = s.currentSessionId;
                 if (Array.isArray(s.loggedSetKeys)) state.loggedSetKeys = new Set(s.loggedSetKeys);
+                const cur = getCurrentItem();
+                if (cur && state.phase === 'WORK' && !state.isRunning && state.remainingMs === state.totalMs) loadWorkPhase(false);
                 if (state.isRunning && state.phaseEndTimestamp) catchUpFromWallClock(true);
             } catch (e) {
                 loadWorkPhase(false);
@@ -1745,7 +1734,7 @@
             let activeWorkoutId = localData.activeWorkoutId;
 
             if (cloudData && Array.isArray(cloudData.savedWorkouts) && cloudData.savedWorkouts.length && (cloudData.workoutsUpdatedAt || 0) > workoutsUpdatedAt) {
-                savedWorkouts = cloudData.savedWorkouts;
+                savedWorkouts = migrateWorkouts(cloudData.savedWorkouts, cloudData.version);
                 workoutsUpdatedAt = cloudData.workoutsUpdatedAt;
                 if (cloudData.activeWorkoutId) activeWorkoutId = cloudData.activeWorkoutId;
             }
@@ -1845,14 +1834,15 @@
                 persistState();
 
                 const newFileId = await writeCloudFile(state.google.accessToken, fileId || state.google.cloudFileId, {
-                    version: 2,
+                    version: DATA_VERSION,
                     updatedAt: Date.now(),
                     sessions: state.sessions,
                     deletedSessionIds: state.deletedSessionIds,
-                    savedWorkouts: state.savedWorkouts,
+                    // While the timer runs the merged set is not applied locally, but newer cloud edits must survive
+                    savedWorkouts: merged.savedWorkouts,
                     customExercises: state.customExercises,
-                    workoutsUpdatedAt: state.workoutsUpdatedAt,
-                    activeWorkoutId: state.activeWorkoutId
+                    workoutsUpdatedAt: merged.workoutsUpdatedAt,
+                    activeWorkoutId: merged.activeWorkoutId
                 });
                 state.google.cloudFileId = newFileId;
                 state.google.lastSyncAt = Date.now();
@@ -1951,36 +1941,115 @@
             else window.open(webUrl, '_blank', 'noopener');
         }
 
+        const NEUTRAL_WAVE = ['#e2e8f0', '#94a3b8'];
+
+        function rgbToHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+            if (!d) return [0, 0, l];
+            const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+        }
+
+        // Two dominant colours of the cover (by area x colourfulness, not the single most saturated pixel).
+        // A black-and-white cover gives neutral greys, never the previous track's colour.
+        function pickArtPalette(px) {
+            const bins = Array.from({ length: 12 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+            let total = 0;
+            for (let i = 0; i < px.length; i += 4) {
+                const r = px[i], g = px[i + 1], b = px[i + 2];
+                const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+                if (chroma < 0.12) continue;
+                const bin = bins[Math.round(rgbToHsl(r, g, b)[0] / 30) % 12];
+                bin.w += chroma; bin.r += r * chroma; bin.g += g * chroma; bin.b += b * chroma;
+                total += chroma;
+            }
+            if (total / (px.length / 4) < 0.015) return NEUTRAL_WAVE;
+            const css = (bin, lift) => {
+                const [h, sat, l] = rgbToHsl(bin.r / bin.w, bin.g / bin.w, bin.b / bin.w);
+                const s2 = Math.max(0.5, Math.min(0.95, sat)), l2 = Math.max(0.58, Math.min(0.74, l)) + lift;
+                return 'hsl(' + Math.round(h) + ',' + Math.round(s2 * 100) + '%,' + Math.round(l2 * 100) + '%)';
+            };
+            const order = bins.map((bin, i) => ({ bin, i })).sort((a, b) => b.bin.w - a.bin.w);
+            const first = order[0];
+            const second = order.find(o => {
+                const dist = Math.abs(o.i - first.i);
+                return Math.min(dist, 12 - dist) >= 2 && o.bin.w >= first.bin.w * 0.25;
+            });
+            return [css(first.bin, 0), second ? css(second.bin, 0) : css(first.bin, 0.12)];
+        }
+
         function updateWaveColorFromArt(imgEl) {
+            if (imgEl.src !== state.spotify.albumArt) return;
+            let palette = NEUTRAL_WAVE;
             try {
                 const c = document.createElement('canvas');
-                c.width = 16; c.height = 16;
+                c.width = 32; c.height = 32;
                 const ctx = c.getContext('2d');
-                ctx.drawImage(imgEl, 0, 0, 16, 16);
-                const d = ctx.getImageData(0, 0, 16, 16).data;
-                let bestR = 52, bestG = 211, bestB = 153, bestSat = -1;
-                for (let i = 0; i < d.length; i += 4) {
-                    const r = d[i], g = d[i + 1], b = d[i + 2];
-                    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-                    const lum = (max + min) / 2;
-                    const sat = max - min;
-                    if (lum > 65 && lum < 235 && sat > bestSat) {
-                        bestSat = sat; bestR = r; bestG = g; bestB = b;
-                    }
-                }
-                if (bestSat > 20) {
-                    const c1 = 'rgb(' + bestR + ',' + bestG + ',' + bestB + ')';
-                    const c2 = 'rgb(' + Math.min(255, bestR + 42) + ',' + Math.min(255, bestG + 42) + ',' + Math.min(255, bestB + 42) + ')';
-                    state.spotify.waveColor = c1;
-                    state.spotify.waveColor2 = c2;
-                    document.documentElement.style.setProperty('--wave-color', c1);
-                    document.documentElement.style.setProperty('--wave-color-2', c2);
-                }
-            } catch (e) {
-                // CORS fallback: match current phase accent
-                document.documentElement.style.setProperty('--wave-color', 'var(--phase-color)');
-                document.documentElement.style.setProperty('--wave-color-2', '#f8fafc');
+                ctx.drawImage(imgEl, 0, 0, 32, 32);
+                palette = pickArtPalette(ctx.getImageData(0, 0, 32, 32).data);
+            } catch (e) {}
+            setWavePalette(palette);
+        }
+
+        function setWavePalette(palette) {
+            state.spotify.wavePalette = palette;
+            drawWave();
+        }
+
+        // Spotify gives no audio data to other apps, so the motion is generated; it runs only while music plays.
+        let waveRaf = null, waveLastFrame = 0, waveEnergy = 0;
+        const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+        function drawWave() {
+            const c = el.spMiniWave;
+            const w = c.clientWidth, h = c.clientHeight;
+            if (!w || !h) return;
+            const dpr = Math.min(3, window.devicePixelRatio || 1);
+            const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+            if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+            const ctx = c.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            const grad = ctx.createLinearGradient(w * 0.2, 0, w * 0.8, 0);
+            grad.addColorStop(0, state.spotify.wavePalette[1]);
+            grad.addColorStop(0.5, state.spotify.wavePalette[0]);
+            grad.addColorStop(1, state.spotify.wavePalette[1]);
+            ctx.strokeStyle = grad;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 3.5;
+            const t = performance.now() / 1000, step = 7, n = Math.floor((w * 0.8) / step / 2);
+            for (let i = -n; i <= n; i++) {
+                const env = Math.pow(Math.cos((i / (n + 1)) * Math.PI / 2), 1.3);
+                const osc = 0.5 + 0.22 * Math.sin(t * 5.1 + i * 0.9) + 0.18 * Math.sin(t * 8.3 - i * 1.7) + 0.10 * Math.sin(t * 2.3 + i * 0.37);
+                const half = 1.5 + (h / 2 - 9) * env * (0.12 + 0.88 * osc * waveEnergy);
+                ctx.globalAlpha = 0.10 + 0.42 * env;
+                ctx.beginPath();
+                ctx.moveTo(w / 2 + i * step, h / 2 - half);
+                ctx.lineTo(w / 2 + i * step, h / 2 + half);
+                ctx.stroke();
             }
+            ctx.globalAlpha = 1;
+        }
+
+        function updateWaveLoop() {
+            const target = state.spotify.isPlaying ? 1 : 0;
+            if (reducedMotion.matches) { waveEnergy = target; drawWave(); return; }
+            if (waveRaf !== null) return;
+            if (!heroVisible || el.spotifyMiniBar.classList.contains('hidden')) return;
+            const frame = now => {
+                waveRaf = null;
+                const goal = state.spotify.isPlaying ? 1 : 0;
+                if (!heroVisible || el.spotifyMiniBar.classList.contains('hidden')) return;
+                if (now - waveLastFrame >= 30) {
+                    waveLastFrame = now;
+                    waveEnergy += (goal - waveEnergy) * 0.12;
+                    if (Math.abs(goal - waveEnergy) < 0.01) waveEnergy = goal;
+                    drawWave();
+                }
+                if (goal || waveEnergy > 0) waveRaf = requestAnimationFrame(frame);
+            };
+            waveRaf = requestAnimationFrame(frame);
         }
 
         async function generatePkcePair() {
@@ -2077,7 +2146,7 @@
                 state.spotify.trackName = data.item.name || '';
                 state.spotify.artistName = Array.isArray(data.item.artists) ? data.item.artists.map(a => a.name).join(', ') : '';
                 const imgs = (data.item.album && data.item.album.images) || [];
-                const newArt = (imgs[imgs.length - 1] && imgs[imgs.length - 1].url) || (imgs[0] && imgs[0].url) || '';
+                const newArt = ((imgs[1] || imgs[0]) && (imgs[1] || imgs[0]).url) || '';
                 state.spotify.albumArt = newArt;
                 state.spotify.isPlaying = Boolean(data.is_playing);
             } else {
@@ -2136,7 +2205,7 @@
 
             for (let step = 0; step < 160; step++) {
                 if (simPhase === 'WARMUP') {
-                    phases.push({ phase: 'WARMUP', endTimestampMs: cursorEnd, endCue: 'go', exerciseName: 'Warm-Up', setLabel: '5 min' });
+                    phases.push({ phase: 'WARMUP', endTimestampMs: cursorEnd, endCue: 'go', exerciseName: 'Warm-Up', setLabel: '5 min', iconKey: 'wristPrep' });
                     simPhase = 'WORK'; simIdx = 0; simSet = 1;
                     const first = rt[0]; if (!first) break;
                     cursorEnd += (first.workSec || 30) * 1000;
@@ -2147,7 +2216,7 @@
                     const isLast = (simIdx >= rt.length - 1 && simSet >= totalSets);
                     phases.push({
                         phase: 'WORK', endTimestampMs: cursorEnd, endCue: isLast ? 'complete' : 'rest',
-                        exerciseName: def.name, setLabel: 'Set ' + simSet + '/' + totalSets
+                        exerciseName: def.name, setLabel: simSet + '/' + totalSets, iconKey: iconKeyOf(def)
                     });
                     if (isLast) break;
                     const restSec = typeof item.restSec === 'number' ? item.restSec : state.defaultRestSec;
@@ -2166,14 +2235,14 @@
                     if (simSet < totalSets) simSet += 1;
                     else if (simIdx < rt.length - 1) { simIdx += 1; simSet = 1; }
                     else {
-                        phases.push({ phase: 'REST', endTimestampMs: cursorEnd, endCue: 'complete', exerciseName: 'Rest', setLabel: 'Done' });
+                        phases.push({ phase: 'REST', endTimestampMs: cursorEnd, endCue: 'complete', exerciseName: 'Rest', setLabel: '', iconKey: iconKeyOf(getExerciseDef(item.exId)) });
                         break;
                     }
                     const nextItem = rt[simIdx]; if (!nextItem) break;
                     const nextDef = getExerciseDef(nextItem.exId);
                     phases.push({
                         phase: 'REST', endTimestampMs: cursorEnd, endCue: 'go',
-                        exerciseName: 'Next: ' + nextDef.name, setLabel: 'Set ' + simSet + '/' + (nextItem.sets || 3)
+                        exerciseName: 'Next: ' + nextDef.name, setLabel: simSet + '/' + (nextItem.sets || 3), iconKey: iconKeyOf(nextDef)
                     });
                     simPhase = 'WORK';
                     cursorEnd += (nextItem.workSec || 30) * 1000;
@@ -2187,15 +2256,17 @@
             const rt = getRoutine();
             const item = getCurrentItem();
             const next = getNextWorkTarget();
-            let exName = 'Handstand', setLbl = '';
-            if (state.phase === 'WARMUP') { exName = 'Warm-Up'; setLbl = '5 min'; }
+            let exName = 'Handstand', setLbl = '', iconKey = 'wallHs';
+            if (state.phase === 'WARMUP') { exName = 'Warm-Up'; setLbl = '5 min'; iconKey = 'wristPrep'; }
             else if (state.phase === 'COMPLETE') { exName = 'Workout Done'; setLbl = 'Complete'; }
             else if (state.phase === 'REST' && next) {
-                exName = 'Rest · ' + getExerciseDef(next.item.exId).name;
-                setLbl = 'Next ' + next.setNum + '/' + (next.item.sets || 3);
+                exName = 'Next: ' + getExerciseDef(next.item.exId).name;
+                setLbl = next.setNum + '/' + (next.item.sets || 3);
+                iconKey = iconKeyOf(getExerciseDef(next.item.exId));
             } else if (item) {
                 exName = getExerciseDef(item.exId).name;
-                setLbl = 'Set ' + state.currentSet + '/' + (item.sets || 3);
+                setLbl = state.currentSet + '/' + (item.sets || 3);
+                iconKey = iconKeyOf(getExerciseDef(item.exId));
             }
 
             postNative({
@@ -2213,6 +2284,7 @@
                 isRunning: Boolean(state.isRunning && state.phase !== 'COMPLETE'),
                 phase: state.phase,
                 exerciseName: exName,
+                iconKey,
                 setLabel: setLbl,
                 endTimestampMs: state.phaseEndTimestamp || 0,
                 remainingSec: Math.max(0, Math.ceil(state.remainingMs / 1000))
@@ -2231,34 +2303,64 @@
         // =========================================================================
         let tickInterval = null, rafId = null, stadiumPerimeter = 1200;
 
-        function buildStadiumPath(w, h, pad, r) {
-            const x0 = pad, y0 = pad, x1 = Math.max(pad + 20, w - pad), y1 = Math.max(pad + 20, h - pad);
-            const cr = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
-            const mx = (x0 + x1) / 2;
-            return 'M ' + mx.toFixed(1) + ' ' + y0.toFixed(1) +
-                ' L ' + (x1 - cr).toFixed(1) + ' ' + y0.toFixed(1) +
-                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + x1.toFixed(1) + ' ' + (y0 + cr).toFixed(1) +
-                ' L ' + x1.toFixed(1) + ' ' + (y1 - cr).toFixed(1) +
-                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + (x1 - cr).toFixed(1) + ' ' + y1.toFixed(1) +
-                ' L ' + (x0 + cr).toFixed(1) + ' ' + y1.toFixed(1) +
-                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + x0.toFixed(1) + ' ' + (y1 - cr).toFixed(1) +
-                ' L ' + x0.toFixed(1) + ' ' + (y0 + cr).toFixed(1) +
-                ' A ' + cr.toFixed(1) + ' ' + cr.toFixed(1) + ' 0 0 1 ' + (x0 + cr).toFixed(1) + ' ' + y0.toFixed(1) + ' Z';
-        }
+        const RING_COLORS = {
+            WORK: ['52, 211, 153', 0.065], REST: ['56, 189, 248', 0.065],
+            WARMUP: ['192, 132, 252', 0.065], COMPLETE: ['251, 191, 36', 0.065]
+        };
+        const RING_BLEED = 10;
+        const ring = { path: null, w: 0, h: 0, dpr: 1, lastKey: '' };
+        let heroVisible = true;
 
         function updateStadiumGeometry() {
-            if (!el.stadiumWrap || !el.stadiumSvg) return;
-            const rect = el.stadiumWrap.getBoundingClientRect();
-            const w = Math.max(220, Math.round(rect.width)), h = Math.max(260, Math.round(rect.height));
-            const radius = Math.min(54, Math.round(Math.min(w, h) * 0.165));
-            const d = buildStadiumPath(w, h, 4.5, radius);
-            el.stadiumSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-            el.stadiumFill.setAttribute('d', d);
-            el.stadiumTrack.setAttribute('d', d);
-            el.ringProgress.setAttribute('d', d);
-            try { const len = el.ringProgress.getTotalLength(); if (len && isFinite(len)) stadiumPerimeter = len; } catch (e) {}
-            el.ringProgress.style.strokeDasharray = String(stadiumPerimeter);
+            if (!el.stadiumWrap || !el.ringCanvas) return;
+            const w = Math.max(220, el.stadiumWrap.clientWidth), h = Math.max(260, el.stadiumWrap.clientHeight);
+            const dpr = Math.min(3, window.devicePixelRatio || 1);
+            if (ring.path && ring.w === w && ring.h === h && ring.dpr === dpr) return;
+            const pad = 4.5, radius = Math.min(54, Math.min(w, h) * 0.165);
+            const x0 = pad, y0 = pad, x1 = w - pad, y1 = h - pad;
+            const path = new Path2D();
+            path.moveTo(w / 2, y0);
+            path.arcTo(x1, y0, x1, y1, radius);
+            path.arcTo(x1, y1, x0, y1, radius);
+            path.arcTo(x0, y1, x0, y0, radius);
+            path.arcTo(x0, y0, x1, y0, radius);
+            path.closePath();
+            stadiumPerimeter = 2 * (x1 - x0) + 2 * (y1 - y0) - 8 * radius + 2 * Math.PI * radius;
+            Object.assign(ring, { path, w, h, dpr, lastKey: '' });
+            const c = el.ringCanvas;
+            c.width = Math.round((w + RING_BLEED * 2) * dpr);
+            c.height = Math.round((h + RING_BLEED * 2) * dpr);
+            c.style.width = (w + RING_BLEED * 2) + 'px';
+            c.style.height = (h + RING_BLEED * 2) + 'px';
             updateTimerRingAndDigits();
+        }
+
+        function drawRing() {
+            if (!ring.path || !heroVisible) return;
+            const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, state.remainingMs / state.totalMs)) : 0;
+            const len = stadiumPerimeter * ratio;
+            const key = state.phase + '|' + Math.round(len * 3);
+            if (key === ring.lastKey) return;
+            ring.lastKey = key;
+            const [rgb, tint] = RING_COLORS[state.phase] || RING_COLORS.WORK;
+            const ctx = el.ringCanvas.getContext('2d');
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, el.ringCanvas.width, el.ringCanvas.height);
+            ctx.setTransform(ring.dpr, 0, 0, ring.dpr, RING_BLEED * ring.dpr, RING_BLEED * ring.dpr);
+            ctx.fillStyle = 'rgba(' + rgb + ',' + tint + ')';
+            ctx.fill(ring.path);
+            ctx.setLineDash([]);
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = 'rgba(255,255,255,0.095)';
+            ctx.stroke(ring.path);
+            if (len < 0.5) return;
+            ctx.lineCap = 'round';
+            ctx.setLineDash([len, stadiumPerimeter + 20]);
+            [[20, 0.07], [14, 0.13], [7.5, 1]].forEach(([width, alpha]) => {
+                ctx.lineWidth = width;
+                ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha + ')';
+                ctx.stroke(ring.path);
+            });
         }
 
         function startRafLoop() {
@@ -2268,8 +2370,7 @@
                 if (!state.isRunning || !state.phaseEndTimestamp) { rafId = null; return; }
                 const exactRemMs = Math.max(0, state.phaseEndTimestamp - Date.now());
                 state.remainingMs = exactRemMs;
-                const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, exactRemMs / state.totalMs)) : 0;
-                el.ringProgress.style.strokeDashoffset = String(stadiumPerimeter * (1 - ratio));
+                drawRing();
 
                 const sec = Math.max(0, Math.ceil(exactRemMs / 1000));
                 if (sec !== state.lastRenderedSec) {
@@ -2551,6 +2652,21 @@
             persistState(); renderAll(); syncNativeBridges(); showToast('Progress Reset');
         }
 
+        // Keeps currentIndex on the same exercise; if the current one is removed, pauses on the next.
+        function removeRoutineItems(shouldRemove) {
+            const rt = getRoutine();
+            const removedCurrent = Boolean(rt[state.currentIndex] && shouldRemove(rt[state.currentIndex]));
+            const before = rt.slice(0, state.currentIndex).filter(shouldRemove).length;
+            getActiveWorkout().items = rt.filter(i => !shouldRemove(i));
+            state.currentIndex = Math.max(0, Math.min(getRoutine().length - 1, state.currentIndex - before));
+            if (removedCurrent && (state.phase === 'WORK' || state.phase === 'REST')) {
+                stopTicker(); releaseWakeLock();
+                const item = getCurrentItem();
+                state.currentSet = Math.min(item.sets || 3, item.completedSets + 1);
+                loadWorkPhase(false);
+            }
+        }
+
         function switchWorkout(wkId) {
             if (!state.savedWorkouts.some(w => w.id === wkId)) return;
             state.isRunning = false; state.phaseEndTimestamp = null; stopTicker(); releaseWakeLock();
@@ -2590,9 +2706,9 @@
                 themePills: document.querySelectorAll('.theme-pill'), lblThemeVal: $('lbl-theme-val'),
                 phaseBadge: $('phase-badge'), currentExName: $('current-ex-name'), currentSetText: $('current-set-text'),
                 guideCard: $('guide-card'), guideSvg: $('guide-svg'), guideCue: $('guide-cue'),
-                stadiumWrap: $('stadium-wrap'), stadiumSvg: $('stadium-svg'), stadiumFill: $('stadium-fill'), stadiumTrack: $('stadium-track'),
+                stadiumWrap: $('stadium-wrap'), ringCanvas: $('ring-canvas'),
                 tapFbLeft: $('tap-fb-left'), tapFbRight: $('tap-fb-right'),
-                ringProgress: $('ring-progress'), timeDigits: $('time-digits'), timeUnit: $('time-unit'), setProgressBars: $('set-progress-bars'),
+                timeDigits: $('time-digits'), timeUnit: $('time-unit'), setProgressBars: $('set-progress-bars'),
                 btnMinus5: $('btn-minus-5'), btnPlus5: $('btn-plus-5'), btnPlus15: $('btn-plus-15'),
                 btnPrev: $('btn-prev'), btnPlayPause: $('btn-play-pause'), iconPlay: $('icon-play'), iconPause: $('icon-pause'), btnSkip: $('btn-skip'),
                 workoutTabsRow: $('workout-tabs-row'), routineList: $('routine-list'), routineProgressText: $('routine-progress-text'),
@@ -2632,6 +2748,14 @@
                 new ResizeObserver(() => updateStadiumGeometry()).observe(el.stadiumWrap);
             }
             window.addEventListener('resize', updateStadiumGeometry);
+            if (typeof IntersectionObserver !== 'undefined') {
+                // Stop drawing the ring and the music wave while the user is down in the routine list
+                new IntersectionObserver(entries => {
+                    heroVisible = entries[entries.length - 1].isIntersecting;
+                    if (heroVisible) { ring.lastKey = ''; drawRing(); }
+                    updateWaveLoop();
+                }).observe(el.stadiumWrap.closest('.timer-stage'));
+            }
         }
 
         function syncBodyScrollLock() {
@@ -2660,8 +2784,7 @@
             state.lastRenderedSec = sec;
             el.timeDigits.textContent = String(sec);
             el.timeUnit.textContent = state.phase === 'COMPLETE' ? 'DONE' : (sec === 1 ? 'SECOND' : 'SECONDS');
-            const ratio = state.totalMs > 0 ? Math.max(0, Math.min(1, state.remainingMs / state.totalMs)) : 0;
-            el.ringProgress.style.strokeDashoffset = String(stadiumPerimeter * (1 - ratio));
+            drawRing();
         }
 
         function renderThemeUI() {
@@ -2682,13 +2805,13 @@
                 el.phaseBadge.textContent = 'WARM-UP';
                 el.currentExName.textContent = 'Wrist & Shoulder Warm-Up';
                 el.currentSetText.textContent = '5 min prep';
-                el.guideSvg.innerHTML = SVGS.wristPrep;
+                el.guideSvg.innerHTML = tintSvg(SVGS.wristPrep);
                 el.guideCue.textContent = 'Mobilize wrists, shoulders, and scapulae before loading handstands.';
             } else if (state.phase === 'COMPLETE') {
                 el.phaseBadge.textContent = 'COMPLETE';
                 el.currentExName.textContent = 'Workout Complete';
                 el.currentSetText.textContent = getActiveWorkout().name + ' · Logged';
-                el.guideSvg.innerHTML = SVGS.wallHs;
+                el.guideSvg.innerHTML = tintSvg(SVGS.wallHs);
                 el.guideCue.textContent = 'Your session has been automatically saved to Stats & Calendar.';
             } else if (state.phase === 'REST') {
                 const next = getNextWorkTarget();
@@ -2699,7 +2822,7 @@
                 el.phaseBadge.textContent = 'REST';
                 el.currentExName.textContent = 'Next: ' + def.name;
                 el.currentSetText.textContent = 'Up Next: Set ' + nextSetNum + ' / ' + ((targetItem && targetItem.sets) || 3) + ' · ' + ((targetItem && targetItem.workSec) || 30) + 's';
-                el.guideSvg.innerHTML = getExerciseSvg(def);
+                el.guideSvg.innerHTML = tintSvg(getExerciseSvg(def));
                 el.guideCue.textContent = def.cue || '';
             } else {
                 const item = getCurrentItem();
@@ -2709,7 +2832,7 @@
                 el.phaseBadge.textContent = 'WORK';
                 el.currentExName.textContent = def.name;
                 el.currentSetText.textContent = 'Set ' + state.currentSet + ' / ' + sets + ' · Rest ' + rest + 's';
-                el.guideSvg.innerHTML = getExerciseSvg(def);
+                el.guideSvg.innerHTML = tintSvg(getExerciseSvg(def));
                 el.guideCue.textContent = def.cue || '';
             }
 
@@ -2808,7 +2931,7 @@
             el.spMiniArtist.textContent = artist;
             el.spMiniIconPlay.classList.toggle('hidden', sp.isPlaying);
             el.spMiniIconPause.classList.toggle('hidden', !sp.isPlaying);
-            el.spMiniWave.classList.toggle('playing', Boolean(sp.isPlaying));
+            updateWaveLoop();
 
             el.spModalTrack.textContent = track;
             el.spModalArtist.textContent = artist;
@@ -2826,8 +2949,7 @@
                 el.spMiniArt.classList.add('hidden');
                 el.spMiniArtIcon.classList.remove('hidden');
                 el.spModalArt.classList.add('hidden');
-                document.documentElement.style.setProperty('--wave-color', 'var(--phase-color)');
-                document.documentElement.style.setProperty('--wave-color-2', '#f8fafc');
+                setWavePalette(NEUTRAL_WAVE);
             }
 
             const parsed = parseSpotifyResource(sp.playlistUrl);
@@ -3097,9 +3219,10 @@
                     delBtn.addEventListener('click', () => {
                         if (state.savedWorkouts.length <= 1) return;
                         state.savedWorkouts = state.savedWorkouts.filter(w => w.id !== wk.id);
-                        if (state.activeWorkoutId === wk.id) state.activeWorkoutId = state.savedWorkouts[0].id;
                         state.workoutsUpdatedAt = Date.now();
-                        loadWorkPhase(false); persistState(); renderAll(); renderWorkoutManageList(); scheduleAutoSync();
+                        // Deleting an inactive set must not touch a running timer
+                        if (state.activeWorkoutId === wk.id) switchWorkout(state.savedWorkouts[0].id);
+                        persistState(); renderAll(); renderWorkoutManageList(); scheduleAutoSync();
                         showToast('Deleted ' + wk.name);
                     });
                 }
@@ -3482,10 +3605,8 @@
                 const rt = getRoutine();
                 if (!state.selectedUids.size) return;
                 if (rt.length - state.selectedUids.size < 1) { showToast('Keep at least 1 exercise'); return; }
-                getActiveWorkout().items = rt.filter(item => !state.selectedUids.has(item.uid));
+                removeRoutineItems(item => state.selectedUids.has(item.uid));
                 state.selectedUids.clear();
-                if (state.currentIndex >= getRoutine().length) state.currentIndex = getRoutine().length - 1;
-                if (!state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
                 state.workoutsUpdatedAt = Date.now();
                 persistState(); renderAll(); syncNativeBridges(); scheduleAutoSync();
                 showToast('Removed selected exercises');
@@ -3528,9 +3649,8 @@
             el.btnOptRemove.addEventListener('click', () => {
                 const rt = getRoutine(); if (rt.length <= 1) return;
                 const i = rt.findIndex(r => r.uid === state.activeOptionsUid); if (i < 0) return;
-                rt.splice(i, 1);
-                if (state.currentIndex >= rt.length) state.currentIndex = rt.length - 1;
-                if (!state.isRunning && state.phase === 'WORK') loadWorkPhase(false);
+                const uid = rt[i].uid;
+                removeRoutineItems(item => item.uid === uid);
                 state.workoutsUpdatedAt = Date.now(); persistState(); renderAll(); closeOptionsModal(); syncNativeBridges(); scheduleAutoSync();
                 showToast('Exercise Removed');
             });
@@ -3583,7 +3703,7 @@
             // Backup & Reset
             el.btnExportJson.addEventListener('click', () => {
                 const blob = new Blob([JSON.stringify({
-                    version: 2, exportedAt: new Date().toISOString(),
+                    version: DATA_VERSION, exportedAt: new Date().toISOString(),
                     sessions: state.sessions, savedWorkouts: state.savedWorkouts,
                     customExercises: state.customExercises, activeWorkoutId: state.activeWorkoutId
                 }, null, 2)], { type: 'application/json' });
@@ -3605,7 +3725,7 @@
                         state.sessions = merged.sessions;
                         state.customExercises = merged.customExercises;
                         if (Array.isArray(data.savedWorkouts) && data.savedWorkouts.length) {
-                            state.savedWorkouts = data.savedWorkouts;
+                            state.savedWorkouts = migrateWorkouts(data.savedWorkouts, data.version);
                             state.workoutsUpdatedAt = Date.now();
                         }
                         persistStats(); persistState(); renderAll(); scheduleAutoSync();
@@ -3626,6 +3746,7 @@
                     if (state.spotify.accessToken) refreshSpotifyPlayback();
                 }
             };
+            window.addEventListener('scroll', () => document.body.classList.toggle('is-scrolled', window.scrollY > 8), { passive: true });
             document.addEventListener('visibilitychange', onResume);
             window.addEventListener('focus', onResume);
             window.addEventListener('pageshow', onResume);
@@ -3648,7 +3769,8 @@
             configureAudioSession();
             registerServiceWorker();
             handleWebSpotifyCallback();
-            if (state.isRunning) { startTicker(); requestWakeLock(); syncNativeBridges(); }
+            if (state.isRunning) { startTicker(); requestWakeLock(); }
+            syncNativeBridges(); // also clears a Live Activity left over from a killed session
             if (state.spotify.accessToken) startSpotifyPolling();
             if (isNativeIOS()) postNative({ type: 'ready' });
             else if (state.google.accessToken) syncWithGoogleDrive(false);
@@ -3658,7 +3780,7 @@
             state, BUILTIN_EXERCISES, getAllExercises, getActiveWorkout, getRoutine,
             getNextWorkTarget, catchUpFromWallClock, mergeCloudPayload, advancePhase,
             logCompletedSet, buildUpcomingPhases, parseSpotifyResource, getISOWeekNumber,
-            buildStatsAggregates, switchWorkout
+            buildStatsAggregates, switchWorkout, pickArtPalette, migrateWorkouts, removeRoutineItems, renderAll, SVGS
         };
 
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

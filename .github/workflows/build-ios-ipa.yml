@@ -23,6 +23,9 @@ jobs:
           mkdir -p ios/HandstandTimer/Web
           cp index.html ios/HandstandTimer/Web/index.html
 
+      - name: Generate widget icons from index.html
+        run: node scripts/gen-widget-icons.mjs
+
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate

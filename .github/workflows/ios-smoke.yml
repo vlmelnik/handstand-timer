@@ -1,0 +1,37 @@
+name: iOS Simulator Smoke Test
+
+on:
+  push:
+    branches: ["fix/**", "ci/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot simulator in the background
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(r,x['udid']) for r,l in d.items() if 'iOS' in r for x in l if x['name'] in ('iPhone 17 Pro','iPhone 16 Pro')]; print(sorted(c)[-1][1])")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+      - name: Build for simulator
+        run: |
+          brew install xcodegen
+          node scripts/gen-widget-icons.mjs
+          mkdir -p ios/HandstandTimer/Web && cp index.html ios/HandstandTimer/Web/index.html
+          cd ios && xcodegen generate
+          xcodebuild -project HandstandTimer.xcodeproj -scheme HandstandTimer -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO build | tail -40
+      - name: Run timer and take screenshots
+        run: bash scripts/ios-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-shots
+          path: shots

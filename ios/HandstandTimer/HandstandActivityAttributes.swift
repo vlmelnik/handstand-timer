@@ -6,7 +6,8 @@ struct HandstandActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
         var phase: String           // "WORK", "REST", "WARMUP", "COMPLETE"
         var exerciseName: String
-        var setLabel: String
+        var setLabel: String        // "2/3"
+        var iconKey: String         // key in ExerciseIcons.shapes
         var endDate: Date
         var isRunning: Bool
         var remainingSec: Int

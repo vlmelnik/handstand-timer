@@ -13,6 +13,7 @@ final class BackgroundTimerScheduler {
         let endCue: String         // "rest", "go", "complete"
         let exerciseName: String
         let setLabel: String
+        let iconKey: String
     }
 
     private let queue = DispatchQueue(label: "com.vlmelnik.handstandtimer.bgtimer")
@@ -67,7 +68,7 @@ final class BackgroundTimerScheduler {
                   let endCue = item["endCue"] as? String else { continue }
             let exName = (item["exerciseName"] as? String) ?? (phase == "REST" ? "Rest" : "Handstand")
             let setLbl = (item["setLabel"] as? String) ?? ""
-            parsed.append(ScheduledPhase(phase: phase, endTimestampMs: endTs, endCue: endCue, exerciseName: exName, setLabel: setLbl))
+            parsed.append(ScheduledPhase(phase: phase, endTimestampMs: endTs, endCue: endCue, exerciseName: exName, setLabel: setLbl, iconKey: (item["iconKey"] as? String) ?? "wallHs"))
         }
 
         queue.async { [weak self] in
@@ -211,17 +212,20 @@ final class BackgroundTimerScheduler {
             if currentIdx < phases.count {
                 let next = phases[currentIdx]
                 if isInBackground {
-                    LiveActivityManager.shared.updateFromBackground(
+                    LiveActivityManager.shared.sync(LiveActivityManager.Snapshot(
+                        isRunning: true,
                         phase: next.phase,
                         exerciseName: next.exerciseName,
                         setLabel: next.setLabel,
-                        endTimestampMs: next.endTimestampMs
-                    )
+                        iconKey: next.iconKey,
+                        endTimestampMs: next.endTimestampMs,
+                        remainingSec: max(0, Int(ceil((next.endTimestampMs - nowMs) / 1000.0)))
+                    ))
                 }
             } else {
                 isRunning = false
                 stopNativeTimerLocked()
-                LiveActivityManager.shared.endAll()
+                LiveActivityManager.shared.sync(nil)
                 // Allow the final completion chime (~0.8s) to finish before stopping keep-alive
                 queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in
                     if self?.isRunning == false {

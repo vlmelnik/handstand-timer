@@ -15,6 +15,7 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
 
         // Ensure background scheduler singleton is initialized before first background transition
         _ = BackgroundTimerScheduler.shared
+        _ = LiveActivityManager.shared
 
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -100,22 +101,20 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             )
 
         case "syncLiveActivity":
-            let active = (body["active"] as? Bool) ?? false
-            let isRunning = (body["isRunning"] as? Bool) ?? false
             let phase = (body["phase"] as? String) ?? "WORK"
-            let exerciseName = (body["exerciseName"] as? String) ?? "Handstand"
-            let setLabel = (body["setLabel"] as? String) ?? ""
-            let endTimestampMs = (body["endTimestampMs"] as? NSNumber)?.doubleValue ?? 0
-            let remainingSec = (body["remainingSec"] as? NSNumber)?.intValue ?? 0
-            LiveActivityManager.shared.sync(
-                active: active,
-                isRunning: isRunning,
+            guard (body["active"] as? Bool) ?? false, phase != "COMPLETE" else {
+                LiveActivityManager.shared.sync(nil)
+                return
+            }
+            LiveActivityManager.shared.sync(LiveActivityManager.Snapshot(
+                isRunning: (body["isRunning"] as? Bool) ?? false,
                 phase: phase,
-                exerciseName: exerciseName,
-                setLabel: setLabel,
-                endTimestampMs: endTimestampMs,
-                remainingSec: remainingSec
-            )
+                exerciseName: (body["exerciseName"] as? String) ?? "Handstand",
+                setLabel: (body["setLabel"] as? String) ?? "",
+                iconKey: (body["iconKey"] as? String) ?? "wallHs",
+                endTimestampMs: (body["endTimestampMs"] as? NSNumber)?.doubleValue ?? 0,
+                remainingSec: (body["remainingSec"] as? NSNumber)?.intValue ?? 0
+            ))
 
         case "openExternalUrl":
             let primaryStr = (body["url"] as? String) ?? ""
@@ -183,6 +182,14 @@ final class ViewController: UIViewController, WKScriptMessageHandler, WKNavigati
             break
         }
     }
+
+    #if targetEnvironment(simulator)
+    /// CI smoke test: runs the script from HS_SMOKE_JS once the page is loaded. Not compiled for devices.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let script = ProcessInfo.processInfo.environment["HS_SMOKE_JS"] else { return }
+        webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+    #endif
 
     private func sendCallbackToJS(_ fnName: String, _ payload: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
