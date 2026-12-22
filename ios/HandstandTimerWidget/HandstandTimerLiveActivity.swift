@@ -59,7 +59,7 @@ struct ExerciseGlyph: View {
                 let isProp = mark.role == "p"
                 ctx.stroke(
                     path,
-                    with: .color(isProp ? .white.opacity(0.4) : (mark.role == "d" ? .white : color)),
+                    with: .color(isProp ? .white.opacity(0.4) : (mark.role == "d" || mark.role == "a" ? .white : color)),
                     style: StrokeStyle(lineWidth: isProp ? line * 0.7 : line, lineCap: .round, lineJoin: .round)
                 )
             }
