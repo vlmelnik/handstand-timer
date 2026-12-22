@@ -1,8 +1,9 @@
 import ActivityKit
 import Foundation
-import UIKit
 
 /// Manages the Dynamic Island & Lock Screen Live Activity.
+/// iOS has no API to rank activities of different apps. In the simulator the activity that started first keeps
+/// the main part of the island and later ones go to the side circle, so never end and re-request a running one.
 /// No-ops when Live Activities are unavailable (iOS < 16.2 or sandboxed LiveContainer).
 final class LiveActivityManager {
     static let shared = LiveActivityManager()
@@ -22,14 +23,7 @@ final class LiveActivityManager {
     private var tail: Task<Void, Never>?
     private var current: Snapshot?
 
-    private init() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(willResignActive),
-            name: UIApplication.willResignActiveNotification,
-            object: nil
-        )
-    }
+    private init() {}
 
     /// Pass nil to remove the activity.
     func sync(_ snapshot: Snapshot?) {
@@ -38,18 +32,7 @@ final class LiveActivityManager {
         defer { lock.unlock() }
         if snapshot == current, snapshot != nil { return }
         current = snapshot
-        enqueueLocked { await Self.apply(snapshot, restart: false) }
-    }
-
-    /// iOS alone decides which app's activity gets the main part of the island and offers no priority API.
-    /// Starting the activity afresh while leaving the app makes ours the most recent one, which is the
-    /// only influence available. If iOS refuses, the existing activity stays.
-    @objc private func willResignActive() {
-        guard #available(iOS 16.2, *) else { return }
-        lock.lock()
-        defer { lock.unlock() }
-        guard let snapshot = current, snapshot.isRunning else { return }
-        enqueueLocked { await Self.apply(snapshot, restart: true) }
+        enqueueLocked { await Self.apply(snapshot) }
     }
 
     private func enqueueLocked(_ operation: @escaping () async -> Void) {
@@ -61,7 +44,7 @@ final class LiveActivityManager {
     }
 
     @available(iOS 16.2, *)
-    private static func apply(_ snapshot: Snapshot?, restart: Bool) async {
+    private static func apply(_ snapshot: Snapshot?) async {
         // A stale activity is still on screen and can still be updated
         let existing = Activity<HandstandActivityAttributes>.activities.filter {
             $0.activityState == .active || $0.activityState == .stale
@@ -88,7 +71,7 @@ final class LiveActivityManager {
             staleDate: snapshot.isRunning ? end.addingTimeInterval(15) : nil
         )
 
-        if !restart, let first = existing.first {
+        if let first = existing.first {
             await first.update(content)
             for extra in existing.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
             return
@@ -99,8 +82,7 @@ final class LiveActivityManager {
                 content: content,
                 pushType: nil
             )
-            NSLog("HSLiveActivity started restart=%d", restart ? 1 : 0)
-            for old in existing { await old.end(nil, dismissalPolicy: .immediate) }
+            NSLog("HSLiveActivity started")
         } catch {
             NSLog("HSLiveActivity request failed: %@", String(describing: error))
         }
